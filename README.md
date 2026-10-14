@@ -409,6 +409,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - [ ] Build the `.exe` with PyInstaller and test it on a clean folder
 - **Learn:** threads, packaging, where a packaged app stores its data
 - **Ask yourself:** Tip - try a tiny packaging test early, even in Phase 1, so packaging surprises don't all arrive at the end.
+- **Note:** add `pywebview>=6` to `requirements.txt`, not plain `pywebview`, otherwise pip can silently install an old 3.x version.
 
 ### Phase 8: Automatic alignment (Whisper)
 - [ ] Background job: transcribe the audio with faster-whisper, using a progress indicator
@@ -452,6 +453,14 @@ These are the questions to ask while designing each part. Write your answers in 
 
 **8. Respect copyright**
 - Books and audiobooks are never committed to Git. Only DRM-free files that you own are supported.
+
+### Decisions log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-10-14 | Library and database live in `%LOCALAPPDATA%\BookToSpeech` | Keeps books out of the repo and works the same in the `.exe` |
+| 2026-10-14 | Python 3.14 for the venv | All planned packages install on it. Re-check faster-whisper when Phase 8 runs a real transcription. |
+| 2026-10-14 | pywebview pinned as `pywebview>=6` in Phase 7 | Stops pip silently installing an old version |
 
 ---
 
