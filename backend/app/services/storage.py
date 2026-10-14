@@ -91,3 +91,15 @@ def move_to_library(temp_folder: Path, title: str, library_dir: Path = LIBRARY_D
     # Same drive, so this is instant. Windows refuses to rename onto an existing folder.
     temp_folder.rename(library_dir / folder_name)
     return folder_name
+
+
+def delete_book_folder(folder_name: str, library_dir: Path = LIBRARY_DIR) -> None:
+    # An empty or odd name could point at the library itself, so refuse it
+    if not folder_name or folder_name != safe_folder_name(folder_name):
+        raise ValueError(f"Unsafe folder name: {folder_name!r}")
+    shutil.rmtree(library_dir / folder_name, ignore_errors=True)
+
+
+def clear_temp_uploads(temp_root: Path = UPLOAD_TEMP_DIR) -> None:
+    """Delete leftovers from uploads that crashed halfway. Only call at startup."""
+    shutil.rmtree(temp_root, ignore_errors=True)

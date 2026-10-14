@@ -371,11 +371,16 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - **Ask yourself:** What does the frontend need to know about a book to draw it on the shelf? Only send that.
 
 ### Phase 2: Uploads and metadata
-- [ ] `POST /api/books` accepting a PDF, several audio files and an optional cover (multipart form)
-- [ ] Copy files into the library folder with safe, unique file names
+- [x] `POST /api/books` accepting a PDF, several audio files and an optional cover (multipart form)
+- [x] Copy files into the library folder with safe, unique file names
 - [ ] Read title, author, duration and cover with mutagen. Read page count and first-page image with pypdfium2.
 - **Learn:** file uploads, `pathlib`, working with binary files
 - **Ask yourself:** What if two books have a file called `chapter1.mp3`? What if an upload fails halfway? Should the book be half-created?
+- **Known issue:** Swagger (`/docs`) can't show file pickers for a *list* of files under OpenAPI 3.1, so `audio_files` appears as text boxes. Single files (`book_file`, `cover`) work there. To upload several audio files, use `curl.exe` from the folder with the files:
+  ```powershell
+  $audio = Get-ChildItem *.mp3 | ForEach-Object { "-F"; "audio_files=@$($_.Name)" }
+  curl.exe -F "title=Book Title" @audio http://127.0.0.1:8000/api/books
+  ```
 
 ### Phase 3: Bookshelf UI
 - [ ] Angular bookshelf grid in rows and columns, using the colour palette
@@ -480,6 +485,10 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-10-15 | Folder names: forbidden characters become `_`, duplicates get ` (2)`, max 100 characters | Any title becomes a valid Windows folder name, and paths stay under the 260-character limit |
 | 2026-10-15 | Uploads are saved to `BookToSpeech\tmp` first, then renamed into `library/` | The rename is instant on the same drive, and `library/` only ever contains finished books |
 | 2026-10-15 | `storage.py` takes plain file objects, not FastAPI's `UploadFile` | It can be tested on its own with ordinary files |
+| 2026-10-15 | At least one PDF or audio file is required (400 otherwise) | A book with nothing to read or listen to is useless |
+| 2026-10-15 | Only the README formats are accepted, checked by file extension. `.jpeg` counts as jpg. | Unsupported files fail early, before anything is saved |
+| 2026-10-15 | Until step 4, the title is the typed title, else the PDF file name, else the first audio file name | Audio files are often named like `Part01`, while a PDF is usually named after the book |
+| 2026-10-15 | Leftover folders in `BookToSpeech\tmp` are deleted on startup | A crash halfway through an upload can't leave junk behind forever |
 
 ---
 
