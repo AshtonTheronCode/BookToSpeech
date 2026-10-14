@@ -461,6 +461,7 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-10-14 | Library and database live in `%LOCALAPPDATA%\BookToSpeech` | Keeps books out of the repo and works the same in the `.exe` |
 | 2026-10-14 | Python 3.14 for the venv | All planned packages install on it. Re-check faster-whisper when Phase 8 runs a real transcription. |
 | 2026-10-14 | pywebview pinned as `pywebview>=6` in Phase 7 | Stops pip silently installing an old version |
+| 2026-10-14 | Library folder is created in the FastAPI lifespan, not when `config.py` is imported | Importing config has no side effects, and the database setup in Phase 1 can go in the same place |
 
 ---
 
