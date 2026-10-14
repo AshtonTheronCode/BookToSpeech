@@ -429,6 +429,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - [ ] Note sections for characters and cities, with page links
 - [ ] Idea: upload a book as one zip file
 - [ ] Idea: import the saved position from Smart AudioBook Player (`.sabp.xml`)
+- [ ] Idea: narrator field
 - [ ] Make the repo public
 
 ---
@@ -489,6 +490,14 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-10-15 | Only the README formats are accepted, checked by file extension. `.jpeg` counts as jpg. | Unsupported files fail early, before anything is saved |
 | 2026-10-15 | Until step 4, the title is the typed title, else the PDF file name, else the first audio file name | Audio files are often named like `Part01`, while a PDF is usually named after the book |
 | 2026-10-15 | Leftover folders in `BookToSpeech\tmp` are deleted on startup | A crash halfway through an upload can't leave junk behind forever |
+| 2026-10-15 | The book title comes from the audio `album` tag, not `title` | In audiobooks, `title` is usually the chapter or part name |
+| 2026-10-15 | Author: album artist, then artist, then PDF Author. Junk PDF authors (Owner, User, Admin...) are ignored. | PDF-only books get an author too, without showing the Windows account name |
+| 2026-10-15 | Junk PDF titles are ignored ("Untitled", "Microsoft Word - ...", titles ending in `.doc`/`.docx`/`.pdf`) | These describe the software or file, not the book |
+| 2026-10-15 | Full title priority: typed title, album tag, PDF title, PDF file name, first audio file name | Refines the step 3 rule now that metadata is read |
+| 2026-10-15 | Cover priority: uploaded cover, then art embedded in the first audio file, then page 1 of the PDF rendered as a 600 px wide JPEG | Every book gets the best cover available without extra work |
+| 2026-10-15 | A metadata failure never fails the upload. The field stays empty and a warning is logged. | A damaged tag shouldn't stop you adding a book you own |
+| 2026-10-15 | Metadata is read in the tmp folder, before the folder is renamed | The title from metadata decides the folder name |
+| 2026-10-15 | Pillow added to `requirements.txt` | pypdfium2 needs it to save a rendered page as a JPEG |
 
 ---
 

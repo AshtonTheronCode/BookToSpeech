@@ -7,6 +7,15 @@ from sqlmodel import func, select
 
 from app.database import SessionDep
 from app.models import AudioTrack, Book
+from app.services.metadata import (
+    AudioTags,
+    PdfInfo,
+    read_audio_tags,
+    read_duration,
+    read_pdf_info,
+    render_pdf_cover,
+    save_embedded_cover,
+)
 from app.services.storage import (
     delete_book_folder,
     move_to_library,
@@ -38,10 +47,17 @@ def check_extension(upload: UploadFile, allowed: set[str]) -> None:
         )
 
 
-def pick_title(typed: str | None, book_file: UploadFile | None, audio: list[UploadFile]) -> str:
-    # Typed title, else PDF file name, else first audio file name (metadata comes in step 4)
-    if typed and typed.strip():
-        return typed.strip()
+def pick_title(
+    typed: str | None,
+    album: str | None,
+    pdf_title: str | None,
+    book_file: UploadFile | None,
+    audio: list[UploadFile],
+) -> str:
+    # Typed title, album tag, PDF title, PDF file name, first audio file name
+    for candidate in (typed, album, pdf_title):
+        if candidate and candidate.strip():
+            return candidate.strip()
     if book_file:
         return Path(book_file.filename or "").stem
     first = min(audio, key=lambda upload: natural_sort_key(upload.filename or ""))
@@ -71,7 +87,6 @@ def create_book(
         check_extension(upload, AUDIO_EXTENSIONS)
     if cover:
         check_extension(cover, COVER_EXTENSIONS)
-    book_title = pick_title(title, book_file, audio)
 
     folder_name = None
     try:
@@ -79,18 +94,31 @@ def create_book(
             book_path = save_as(book_file.filename, book_file.file, tmp, "book") if book_file else None
             audio_paths = save_audio_files([(upload.filename, upload.file) for upload in audio], tmp)
             cover_path = save_as(cover.filename, cover.file, tmp, "cover") if cover else None
+
+            # Metadata is read here, before the rename. A failed read leaves that field empty.
+            tags = read_audio_tags(audio_paths[0]) if audio_paths else AudioTags()
+            pdf = read_pdf_info(book_path) if book_path else PdfInfo()
+            durations = [read_duration(path) for path in audio_paths]
+            if not cover_path and audio_paths:
+                cover_path = save_embedded_cover(audio_paths[0], tmp)
+            if not cover_path and book_path:
+                cover_path = render_pdf_cover(book_path, tmp)
+
+            book_title = pick_title(title, tags.album, pdf.title, book_file, audio)
             folder_name = move_to_library(tmp, book_title)
 
         book = Book(
             title=book_title,
             folder_name=folder_name,
+            author=tags.author or pdf.author,
             book_file_path=f"{folder_name}/{book_path.name}" if book_path else None,
             book_format="pdf" if book_path else None,
+            page_count=pdf.page_count,
             cover_path=f"{folder_name}/{cover_path.name}" if cover_path else None,
         )
         book.audio_tracks = [
-            AudioTrack(file_path=f"{folder_name}/{path.name}", order_index=index)
-            for index, path in enumerate(audio_paths)
+            AudioTrack(file_path=f"{folder_name}/{path.name}", order_index=index, duration_seconds=duration)
+            for index, (path, duration) in enumerate(zip(audio_paths, durations))
         ]
         session.add(book)
         session.commit()
