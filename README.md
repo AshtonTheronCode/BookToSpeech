@@ -357,9 +357,9 @@ Transcription is slow, so it runs **once per book in the background** and the re
 Each phase lists what to build, what you'll learn, and questions to ask yourself before you start. Commit to Git at the end of every phase, and ideally more often.
 
 ### Phase 0: Setup
-- [ ] Create a **private** GitHub repo `booktospeech` and clone it
-- [ ] Add `.gitignore` (see [Git workflow](#git-workflow))
-- [ ] Create `backend/` with a virtual environment, and `frontend/` with `ng new frontend --style=scss`
+- [x] Create a **private** GitHub repo `booktospeech` and clone it
+- [x] Add `.gitignore` (see [Git workflow](#git-workflow))
+- [x] Create `backend/` with a virtual environment, and `frontend/` with `ng new frontend --style=scss`
 - **Learn:** virtual environments, `pip`, `requirements.txt`
 - **Ask yourself:** Where on my computer will the library folder live? Hint: the app's data folder, not inside the code folder.
 
@@ -518,7 +518,7 @@ Primary language: English.
 
 ## Roadmap
 
-- [ ] Phase 0 - Setup
+- [x] Phase 0 - Setup
 - [ ] Phase 1 - Backend skeleton
 - [ ] Phase 2 - Uploads and metadata
 - [ ] Phase 3 - Bookshelf UI
