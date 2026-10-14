@@ -373,7 +373,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 ### Phase 2: Uploads and metadata
 - [x] `POST /api/books` accepting a PDF, several audio files and an optional cover (multipart form)
 - [x] Copy files into the library folder with safe, unique file names
-- [ ] Read title, author, duration and cover with mutagen. Read page count and first-page image with pypdfium2.
+- [x] Read title, author, duration and cover with mutagen. Read page count and first-page image with pypdfium2.
 - **Learn:** file uploads, `pathlib`, working with binary files
 - **Ask yourself:** What if two books have a file called `chapter1.mp3`? What if an upload fails halfway? Should the book be half-created?
 - **Known issue:** Swagger (`/docs`) can't show file pickers for a *list* of files under OpenAPI 3.1, so `audio_files` appears as text boxes. Single files (`book_file`, `cover`) work there. To upload several audio files, use `curl.exe` from the folder with the files:
@@ -498,6 +498,14 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-10-15 | A metadata failure never fails the upload. The field stays empty and a warning is logged. | A damaged tag shouldn't stop you adding a book you own |
 | 2026-10-15 | Metadata is read in the tmp folder, before the folder is renamed | The title from metadata decides the folder name |
 | 2026-10-15 | Pillow added to `requirements.txt` | pypdfium2 needs it to save a rendered page as a JPEG |
+| 2026-10-15 | Covers are served by `GET /api/books/{id}/cover` (404 if none), not a static mount of the library folder | Only covers are reachable, and the URL doesn't reveal folder names |
+| 2026-10-15 | `GET` and `POST /api/books` return a `BookRead` model (id, title, author, status, page_count, current_page, audio_position_seconds, last_opened_at, cover_url, total_duration_seconds, has_audio, has_book) | The client gets exactly what the bookshelf needs |
+| 2026-10-15 | Internal fields (folder_name, cover_path, book_file_path, audio file paths) are never sent to the client | File layout is a backend detail and can change without breaking Angular |
+| 2026-10-15 | `cover_url` is null when there is no cover | Angular shows a placeholder instead of a broken image |
+| 2026-10-15 | One read model for now. A `BookDetail` with tracks comes in Phase 4. | The shelf doesn't need tracks. Build it when the reader needs it. |
+| 2026-10-15 | `Book` is mapped to `BookRead` by an explicit `BookRead.from_book()` method, not computed fields | Every field is visible in one place and easy to debug |
+| 2026-10-15 | `total_duration_seconds` is null if any track's duration is unknown (and for books without audio) | A partial total would make progress and "time left" quietly wrong |
+| 2026-10-15 | `GET /api/books` loads tracks with `selectinload` | One extra query for all books instead of one per book (the N+1 problem) |
 
 ---
 
@@ -566,7 +574,7 @@ Primary language: English.
 
 - [x] Phase 0 - Setup
 - [x] Phase 1 - Backend skeleton
-- [ ] Phase 2 - Uploads and metadata
+- [x] Phase 2 - Uploads and metadata
 - [ ] Phase 3 - Bookshelf UI
 - [ ] Phase 4 - Reader and saved progress
 - [ ] Phase 5 - Manual sync markers

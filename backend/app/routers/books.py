@@ -3,10 +3,13 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import selectinload
 from sqlmodel import func, select
 
+from app.config import LIBRARY_DIR
 from app.database import SessionDep
-from app.models import AudioTrack, Book
+from app.models import AudioTrack, Book, BookRead
 from app.services.metadata import (
     AudioTags,
     PdfInfo,
@@ -34,9 +37,25 @@ COVER_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
 
 @router.get("")
-def list_books(session: SessionDep) -> list[Book]:
-    statement = select(Book).order_by(func.lower(Book.title))
-    return list(session.exec(statement).all())
+def list_books(session: SessionDep) -> list[BookRead]:
+    # selectinload = EF's .Include(): all tracks in one query, not one per book
+    statement = (
+        select(Book)
+        .options(selectinload(Book.audio_tracks))
+        .order_by(func.lower(Book.title))
+    )
+    return [BookRead.from_book(book) for book in session.exec(statement).all()]
+
+
+@router.get("/{book_id}/cover")
+def get_cover(book_id: int, session: SessionDep) -> FileResponse:
+    book = session.get(Book, book_id)
+    if book is None or book.cover_path is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This book has no cover")
+    path = LIBRARY_DIR / book.cover_path
+    if not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Cover file is missing")
+    return FileResponse(path)
 
 
 def check_extension(upload: UploadFile, allowed: set[str]) -> None:
@@ -72,7 +91,7 @@ def create_book(
     # A plain list (not "| None") so /docs shows file pickers for it
     audio_files: Annotated[list[UploadFile], File()] = [],
     cover: Annotated[UploadFile | None, File()] = None,
-) -> Book:
+) -> BookRead:
     # Browsers send an empty-named part for a file input left empty
     book_file = book_file if book_file and book_file.filename else None
     cover = cover if cover and cover.filename else None
@@ -130,4 +149,4 @@ def create_book(
         raise
 
     session.refresh(book)
-    return book
+    return BookRead.from_book(book)
