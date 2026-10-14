@@ -364,7 +364,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - **Ask yourself:** Where on my computer will the library folder live? Hint: the app's data folder, not inside the code folder.
 
 ### Phase 1: Backend skeleton
-- [ ] A FastAPI "hello" endpoint, opened in the browser at `/docs`
+- [x] A FastAPI "hello" endpoint, opened in the browser at `/docs`
 - [ ] SQLModel models + creating the SQLite database on startup
 - [ ] `GET /api/books` returning an empty list
 - **Learn:** Python syntax, type hints, decorators (`@app.get`), how FastAPI compares to a C# controller
