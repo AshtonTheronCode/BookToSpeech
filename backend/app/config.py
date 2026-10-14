@@ -6,3 +6,5 @@ from pathlib import Path
 DATA_DIR: Path = Path(os.environ["LOCALAPPDATA"]) / "BookToSpeech"
 LIBRARY_DIR: Path = DATA_DIR / "library"
 DATABASE_PATH: Path = DATA_DIR / "booktospeech.db"
+# Uploads are saved here first, then moved into LIBRARY_DIR
+UPLOAD_TEMP_DIR: Path = DATA_DIR / "tmp"

@@ -422,6 +422,8 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - [ ] Highlights in several colours, like browser PDF viewers
 - [ ] EPUB support
 - [ ] Note sections for characters and cities, with page links
+- [ ] Idea: upload a book as one zip file
+- [ ] Idea: import the saved position from Smart AudioBook Player (`.sabp.xml`)
 - [ ] Make the repo public
 
 ---
@@ -467,6 +469,17 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-10-14 | `status` is a `BookStatus` enum (`new`, `started`, `finished`) | Typos fail early, and `/docs` shows the allowed values |
 | 2026-10-14 | File paths are stored relative to the library folder | The data still works if the folder moves or the Windows username changes |
 | 2026-10-14 | Books are sorted by title case-insensitively (`LOWER(title)`) | SQLite's default sort puts lowercase titles after all uppercase ones |
+| 2026-10-15 | One folder per book in the library | Two books can both have a `chapter1.mp3` without clashing, and deleting a book means deleting one folder |
+| 2026-10-15 | Uploads are all-or-nothing, with rollback | A failed upload never leaves a half-created book or stray files behind |
+| 2026-10-15 | Audio files are ordered by file name using a natural sort | `Part2` comes before `Part10`, which a plain text sort gets wrong |
+| 2026-10-15 | Cover, title, audio files and PDF are uploaded as separate fields (no zip) | Simpler to build and check. Zip upload is a Phase 9 idea. |
+| 2026-10-15 | Title priority: typed title, then audio tags, then PDF metadata, then file name | What the user types always wins, and every book still gets a title |
+| 2026-10-15 | `AudioTrack.duration_seconds` is optional | An unreadable file or a failed metadata read shouldn't block an upload |
+| 2026-10-15 | Each book's folder is named after its title (`Book.folder_name`, unique) and never renamed, even if the title changes | Readable in File Explorer. Renaming would break stored paths and fails if a file inside is open. |
+| 2026-10-15 | SQLite foreign keys are turned on for every connection (`PRAGMA foreign_keys = ON`) | SQLite ignores them by default, so a track could point to a book that doesn't exist |
+| 2026-10-15 | Folder names: forbidden characters become `_`, duplicates get ` (2)`, max 100 characters | Any title becomes a valid Windows folder name, and paths stay under the 260-character limit |
+| 2026-10-15 | Uploads are saved to `BookToSpeech\tmp` first, then renamed into `library/` | The rename is instant on the same drive, and `library/` only ever contains finished books |
+| 2026-10-15 | `storage.py` takes plain file objects, not FastAPI's `UploadFile` | It can be tested on its own with ordinary files |
 
 ---
 
