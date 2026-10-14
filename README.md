@@ -365,7 +365,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 
 ### Phase 1: Backend skeleton
 - [x] A FastAPI "hello" endpoint, opened in the browser at `/docs`
-- [ ] SQLModel models + creating the SQLite database on startup
+- [x] SQLModel models + creating the SQLite database on startup
 - [ ] `GET /api/books` returning an empty list
 - **Learn:** Python syntax, type hints, decorators (`@app.get`), how FastAPI compares to a C# controller
 - **Ask yourself:** What does the frontend need to know about a book to draw it on the shelf? Only send that.
@@ -462,6 +462,10 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-10-14 | Python 3.14 for the venv | All planned packages install on it. Re-check faster-whisper when Phase 8 runs a real transcription. |
 | 2026-10-14 | pywebview pinned as `pywebview>=6` in Phase 7 | Stops pip silently installing an old version |
 | 2026-10-14 | Library folder is created in the FastAPI lifespan, not when `config.py` is imported | Importing config has no side effects, and the database setup in Phase 1 can go in the same place |
+| 2026-10-14 | Database file is `booktospeech.db` next to `library/`, not inside it | `library/` holds only the user's books, audio and covers |
+| 2026-10-14 | Book fields that some book types lack are optional (author, cover, book file, format, page count, last opened) | Audio-only books have no PDF, and file metadata may have no author |
+| 2026-10-14 | `status` is a `BookStatus` enum (`new`, `started`, `finished`) | Typos fail early, and `/docs` shows the allowed values |
+| 2026-10-14 | File paths are stored relative to the library folder | The data still works if the folder moves or the Windows username changes |
 
 ---
 
