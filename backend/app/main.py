@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from app import models  # noqa: F401 - importing registers the tables with SQLModel
 from app.config import LIBRARY_DIR
 from app.database import create_db_and_tables
+from app.routers import books
 
 
 @asynccontextmanager
@@ -18,6 +19,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="BookToSpeech", lifespan=lifespan)
+app.include_router(books.router)
 
 
 @app.get("/api/health")

@@ -366,7 +366,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 ### Phase 1: Backend skeleton
 - [x] A FastAPI "hello" endpoint, opened in the browser at `/docs`
 - [x] SQLModel models + creating the SQLite database on startup
-- [ ] `GET /api/books` returning an empty list
+- [x] `GET /api/books` returning an empty list
 - **Learn:** Python syntax, type hints, decorators (`@app.get`), how FastAPI compares to a C# controller
 - **Ask yourself:** What does the frontend need to know about a book to draw it on the shelf? Only send that.
 
@@ -466,6 +466,7 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-10-14 | Book fields that some book types lack are optional (author, cover, book file, format, page count, last opened) | Audio-only books have no PDF, and file metadata may have no author |
 | 2026-10-14 | `status` is a `BookStatus` enum (`new`, `started`, `finished`) | Typos fail early, and `/docs` shows the allowed values |
 | 2026-10-14 | File paths are stored relative to the library folder | The data still works if the folder moves or the Windows username changes |
+| 2026-10-14 | Books are sorted by title case-insensitively (`LOWER(title)`) | SQLite's default sort puts lowercase titles after all uppercase ones |
 
 ---
 
@@ -533,7 +534,7 @@ Primary language: English.
 ## Roadmap
 
 - [x] Phase 0 - Setup
-- [ ] Phase 1 - Backend skeleton
+- [x] Phase 1 - Backend skeleton
 - [ ] Phase 2 - Uploads and metadata
 - [ ] Phase 3 - Bookshelf UI
 - [ ] Phase 4 - Reader and saved progress
