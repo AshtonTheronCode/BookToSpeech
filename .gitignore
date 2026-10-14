@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node / Angular
+node_modules/
+frontend/dist/
+.angular/
+
+# Build output
+backend/build/
+backend/dist/
+
+# Your library: never commit books or audio
+library/
+*.db
+*.sqlite
+*.mp3
+*.m4a
+*.m4b
+*.pdf
+*.epub
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

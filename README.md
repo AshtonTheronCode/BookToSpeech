@@ -1,2 +1,539 @@
 # BookToSpeech
+
 A local desktop app for reading and listening at the same time. Put your books on a virtual bookshelf, attach the audiobook and the PDF, and the page turns when the narrator reaches the next page. Everything stays on your own computer. No accounts and no internet needed.
+
+> **Status:** Planning. This README is both the user guide and the step-by-step build guide. Tick features off in the [Roadmap](#roadmap) as you go.
+
+---
+
+## Table of contents
+
+1. [What it does](#what-it-does)
+2. [Using the app](#using-the-app)
+3. [Tech stack and why](#tech-stack-and-why)
+4. [How the pieces fit together](#how-the-pieces-fit-together)
+5. [Colour palette](#colour-palette)
+6. [Getting started (developer setup)](#getting-started-developer-setup)
+7. [Project structure](#project-structure)
+8. [Data model](#data-model)
+9. [How audio-page sync works](#how-audio-page-sync-works)
+10. [Step-by-step build guide](#step-by-step-build-guide)
+11. [Design principles and key questions](#design-principles-and-key-questions)
+12. [Git workflow](#git-workflow)
+13. [Supported formats](#supported-formats)
+14. [Roadmap](#roadmap)
+15. [Licences and copyright](#licences-and-copyright)
+
+---
+
+## What it does
+
+- **Bookshelf library** laid out in rows and columns, showing each book's cover.
+- **Add box:** an empty book silhouette at the end of the shelf. Click it to upload an audiobook, a book file, or both.
+- **Four tabs:** `ALL`, `NEW`, `STARTED`, `FINISHED`.
+- **Remembers where you are:** the current page and the exact audio position are saved for every book.
+- **Audio-page sync:** as the audio moves, the page follows. Flip the page, and the audio can jump to match.
+- **Book note:** one running note per book for thoughts, characters, cities, anything.
+- **Mark as finished:** happens automatically at the end of the book or audio, or by hand with a button.
+
+A book can be:
+
+| Type | Has audio | Has book file | Sync available |
+|---|---|---|---|
+| Combined (main use) | Yes | Yes | Yes |
+| Audio only | Yes | No | No |
+| Read only | No | Yes | No |
+
+---
+
+## Using the app
+
+### Adding a book
+1. Open BookToSpeech by double-clicking it.
+2. On the bookshelf, click the **empty box** at the end of the shelf.
+3. Choose the files:
+   - **Book file:** PDF (EPUB later).
+   - **Audio:** one or more files (mp3, m4b, m4a and more). If the audiobook is split into chapters, select all of them. You can drag them into the right order.
+   - **Cover art (optional):** a jpg or png. If you skip it, the app tries the cover embedded in the audio file, then the first page of the PDF.
+4. Check the title and author, which are filled in from the file metadata where possible, and click **Add to shelf**.
+
+### Reading and listening
+1. Click a book on the shelf to open the reader.
+2. The PDF shows on the left and the audio player at the bottom.
+3. Press play. Your page and audio position save automatically every few seconds and whenever you close the book.
+
+### Teaching the app where pages start (manual sync markers)
+1. Play the audio. When the narrator starts reading a new page, click **Mark page start**.
+2. The app saves "page X starts at time Y".
+3. After a few markers, the app estimates the pages in between. The more markers you add, the more accurate the sync becomes.
+4. Turn on **Follow audio** to make the pages turn on their own.
+5. Later versions will create markers automatically using Whisper. See [How audio-page sync works](#how-audio-page-sync-works).
+
+### Book note
+Open the **Note** panel in the reader. It is one note that belongs to the whole book. Use it for anything, for example:
+
+```
+## Characters
+- Ilsa - captain of the ship, introduced p.12
+
+## Cities
+- Varn - port city, p.40
+```
+
+### Tabs and finishing a book
+- **NEW:** never opened, no progress.
+- **STARTED:** some progress on the page or the audio.
+- **FINISHED:** you reached the last page or the end of the audio, or clicked **Mark as finished**. Use **Mark as unfinished** to move it back.
+
+---
+
+## Tech stack and why
+
+| Layer | Tool | Why this one |
+|---|---|---|
+| Frontend (what you see) | **Angular** (TypeScript) | You already know Angular, so you can focus your learning on Python and sync logic. |
+| PDF viewer | **ngx-extended-pdf-viewer** (built on Mozilla's PDF.js) | An Angular wrapper around the PDF engine Firefox uses. It has a `pageChange` event and a `page` input, which is exactly what sync needs. It also has built-in highlighting for later. |
+| Audio player | HTML5 `<audio>` element | Built into every browser engine. Plays mp3, m4a/m4b, ogg, wav and more with no library. |
+| Backend (logic and files) | **Python 3.12+** with **FastAPI** | Python is where the speech recognition tools live. FastAPI is modern, fast, and auto-generates API docs at `/docs`. |
+| Web server | **Uvicorn** | Runs the FastAPI app. |
+| Database | **SQLite** via **SQLModel** | SQLite is a whole database in one file, perfect for a local app. SQLModel was written by FastAPI's author, so the two fit together. Think of it as Entity Framework for Python. |
+| Audio metadata and covers | **mutagen** | Reads mp3/m4b tags: title, author, duration, embedded cover art. |
+| PDF metadata | **pypdfium2** | Page count, text per page (needed for Whisper alignment), and rendering the first page as a cover. Permissive licence. |
+| Desktop window | **pywebview** | Opens a native window that shows the Angular app, with no browser chrome. |
+| Packaging | **PyInstaller** | Bundles everything into a single `.exe` you can double-click. |
+| Speech recognition (later) | **faster-whisper** | A faster version of OpenAI's Whisper that turns audio into text with word timestamps. |
+| Text matching (later) | **rapidfuzz** | Fuzzy-matches the transcript against the PDF text. |
+
+### Coming from C# and MVC? Here's a translation table
+
+| C# / .NET | Python / this project |
+|---|---|
+| ASP.NET Core Web API | FastAPI |
+| Controller | Router (`APIRouter`) |
+| Entity Framework model | SQLModel class |
+| `appsettings.json` | `config.py` / environment variables |
+| NuGet | pip (`requirements.txt`) |
+| `dotnet run` | `uvicorn app.main:app --reload` |
+| Data annotations `[Required]` | Type hints + Pydantic validation |
+
+---
+
+## How the pieces fit together
+
+```mermaid
+flowchart LR
+    U[You] --> W[pywebview desktop window]
+    W --> A[Angular app<br/>bookshelf, reader, note]
+    A -- HTTP requests --> F[FastAPI backend<br/>Python]
+    F --> DB[(SQLite database<br/>positions, markers, notes)]
+    F --> L[Library folder<br/>PDFs, audio, covers]
+    F -. later .-> WH[faster-whisper<br/>auto alignment]
+```
+
+1. **pywebview** starts FastAPI in the background and opens a window pointing at it.
+2. **FastAPI** serves the built Angular files, plus an API under `/api/...`.
+3. **Angular** shows the shelf and reader and calls the API to load books, save positions and upload files.
+4. **Files** are copied into a library folder on your computer. Only the file paths and metadata go into SQLite.
+
+---
+
+## Colour palette
+
+Violet to Dusk, dark theme.
+
+| Role | Hex | Swatch use |
+|---|---|---|
+| Page background | `#502D55` | App background, reader surround |
+| Shelf and book cards | `#935073` | Shelf rows, cards, panels |
+| Buttons and highlights | `#F6DBC0` | Buttons, active tab, progress bar |
+| Text and headers | `#F8F4E9` | All text on violet or plum |
+
+Define these once as CSS variables in `frontend/src/styles.scss`:
+
+```scss
+:root {
+  --bts-bg:     #502D55; // page background
+  --bts-card:   #935073; // shelf and cards
+  --bts-accent: #F6DBC0; // buttons and highlights
+  --bts-text:   #F8F4E9; // text and headers
+}
+```
+
+> **Readability note:** cream text on the violet background and on the plum cards both pass the common accessibility contrast guideline. On peach buttons, use the **violet** (`#502D55`) for the button text, not cream, because cream on peach is too faint to read.
+
+---
+
+## Getting started (developer setup)
+
+### 1. Install the tools
+
+| Tool | Check it works | Notes |
+|---|---|---|
+| VS Code | - | Installed |
+| Git + GitHub account | `git --version` | Installed |
+| Python 3.12+ | `python --version` | Tick **"Add python.exe to PATH"** in the installer |
+| Node.js (LTS) | `node --version` | Includes `npm` |
+| Angular CLI | `ng version` | `npm install -g @angular/cli` |
+
+Useful VS Code extensions: **Python** (Microsoft), **Pylance**, **Angular Language Service**, **GitLens**.
+
+### 2. Clone and set up the backend
+
+```bash
+git clone https://github.com/<your-username>/booktospeech.git
+cd booktospeech/backend
+
+# Create a virtual environment: an isolated folder of packages for this project only
+python -m venv .venv
+
+# Activate it (Windows PowerShell)
+.venv\Scripts\Activate.ps1
+# (macOS/Linux: source .venv/bin/activate)
+
+pip install -r requirements.txt
+```
+
+### 3. Set up the frontend
+
+```bash
+cd ../frontend
+npm install
+```
+
+### 4. Run in development mode (two terminals)
+
+```bash
+# Terminal 1 - backend, restarts when you save a .py file
+cd backend
+uvicorn app.main:app --reload
+# API docs: http://127.0.0.1:8000/docs
+
+# Terminal 2 - frontend, reloads when you save a .ts file
+cd frontend
+ng serve
+# App: http://localhost:4200
+```
+
+### 5. Run as a desktop app
+
+```bash
+cd frontend && ng build          # builds Angular into static files
+cd ../backend && python -m desktop.launcher   # opens the pywebview window
+```
+
+### 6. Build the double-click `.exe`
+
+```bash
+cd backend
+pyinstaller booktospeech.spec
+# Output: backend/dist/BookToSpeech/BookToSpeech.exe
+```
+
+---
+
+## Project structure
+
+```
+booktospeech/
+├── backend/
+│   ├── app/
+│   │   ├── main.py            # FastAPI app: entry point, mounts routers and Angular files
+│   │   ├── config.py          # Paths (library folder, database file), settings
+│   │   ├── database.py        # SQLite connection and session
+│   │   ├── models.py          # Book, AudioTrack, SyncMarker, BookNote
+│   │   ├── routers/
+│   │   │   ├── books.py       # List, get, update status, delete
+│   │   │   ├── uploads.py     # Add a book with files
+│   │   │   ├── progress.py    # Save page and audio position
+│   │   │   ├── sync.py        # Sync markers
+│   │   │   └── notes.py       # The book note
+│   │   └── services/
+│   │       ├── storage.py     # Copying files into the library folder
+│   │       ├── metadata.py    # mutagen and pypdfium2: titles, durations, covers
+│   │       ├── sync_math.py   # Time to page, page to time (pure functions, easy to test)
+│   │       └── alignment.py   # Later: Whisper auto-alignment
+│   ├── desktop/
+│   │   └── launcher.py        # pywebview window
+│   ├── tests/
+│   ├── requirements.txt
+│   └── booktospeech.spec      # PyInstaller build recipe
+├── frontend/                  # Angular app (ng new)
+│   └── src/app/
+│       ├── bookshelf/         # Grid, tabs, add box
+│       ├── add-book/          # Upload dialog
+│       ├── reader/            # PDF viewer + audio player + sync
+│       ├── note-panel/
+│       └── services/api.service.ts
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Data model
+
+```mermaid
+erDiagram
+    BOOK ||--o{ AUDIO_TRACK : has
+    BOOK ||--o{ SYNC_MARKER : has
+    BOOK ||--o| BOOK_NOTE : has
+    BOOK {
+        int id
+        string title
+        string author
+        string cover_path
+        string book_file_path
+        string book_format
+        int page_count
+        string status
+        int current_page
+        float audio_position_seconds
+        datetime last_opened_at
+    }
+    AUDIO_TRACK {
+        int id
+        int book_id
+        string file_path
+        int order_index
+        float duration_seconds
+    }
+    SYNC_MARKER {
+        int id
+        int book_id
+        int page
+        float audio_seconds
+        string source
+    }
+    BOOK_NOTE {
+        int book_id
+        string content
+        datetime updated_at
+    }
+```
+
+- `status` is one of `new`, `started`, `finished`.
+- `audio_position_seconds` is the position on the **whole-book timeline**. If chapter 1 is 600 seconds long, then 30 seconds into chapter 2 is stored as `630`. This keeps sync simple even with many audio files.
+- `source` on a marker is `manual` or `auto`, so you can tell which ones Whisper made and which ones you placed.
+
+---
+
+## How audio-page sync works
+
+### Stage 1: Manual markers
+
+You create pairs like these:
+
+| Page | Starts at |
+|---|---|
+| 1 | 0:00 |
+| 10 | 12:00 |
+| 20 | 26:00 |
+
+**Audio to page.** At 18:00, find the last marker at or before 18:00, which is page 10 at 12:00. Then estimate how far through the gap to page 20 you are:
+
+```
+progress = (18:00 - 12:00) / (26:00 - 12:00) = 6 / 14 = 0.43
+page     = 10 + 0.43 x (20 - 10) = 14.3  ->  page 14
+```
+
+**Page to audio** is the same sum in reverse, so two-way sync works with manual markers too, not just with Whisper.
+
+Before you have any markers, the app can make a rough guess by spreading pages evenly across the total audio length. It will drift, but it gives you a starting point.
+
+### Stage 2: Automatic alignment with Whisper
+
+1. **Transcribe:** faster-whisper turns the audio into words with start and end times.
+2. **Extract:** pypdfium2 pulls the text from each PDF page.
+3. **Match:** for each page, find where its first few words appear in the transcript using fuzzy matching. Fuzzy matching tolerates small differences like "Mr." and "Mister".
+4. **Save:** each match becomes a `SyncMarker` with `source = auto`.
+5. **Correct:** any manual marker you add overrides nearby auto markers.
+
+Transcription is slow, so it runs **once per book in the background** and the result is saved. Things that confuse it: scanned PDFs with no real text, narrated intros and credits, and abridged audiobooks.
+
+---
+
+## Step-by-step build guide
+
+Each phase lists what to build, what you'll learn, and questions to ask yourself before you start. Commit to Git at the end of every phase, and ideally more often.
+
+### Phase 0: Setup
+- [ ] Create a **private** GitHub repo `booktospeech` and clone it
+- [ ] Add `.gitignore` (see [Git workflow](#git-workflow))
+- [ ] Create `backend/` with a virtual environment, and `frontend/` with `ng new frontend --style=scss`
+- **Learn:** virtual environments, `pip`, `requirements.txt`
+- **Ask yourself:** Where on my computer will the library folder live? Hint: the app's data folder, not inside the code folder.
+
+### Phase 1: Backend skeleton
+- [ ] A FastAPI "hello" endpoint, opened in the browser at `/docs`
+- [ ] SQLModel models + creating the SQLite database on startup
+- [ ] `GET /api/books` returning an empty list
+- **Learn:** Python syntax, type hints, decorators (`@app.get`), how FastAPI compares to a C# controller
+- **Ask yourself:** What does the frontend need to know about a book to draw it on the shelf? Only send that.
+
+### Phase 2: Uploads and metadata
+- [ ] `POST /api/books` accepting a PDF, several audio files and an optional cover (multipart form)
+- [ ] Copy files into the library folder with safe, unique file names
+- [ ] Read title, author, duration and cover with mutagen. Read page count and first-page image with pypdfium2.
+- **Learn:** file uploads, `pathlib`, working with binary files
+- **Ask yourself:** What if two books have a file called `chapter1.mp3`? What if an upload fails halfway? Should the book be half-created?
+
+### Phase 3: Bookshelf UI
+- [ ] Angular bookshelf grid in rows and columns, using the colour palette
+- [ ] Tabs ALL / NEW / STARTED / FINISHED, filtering by `status`
+- [ ] The empty book silhouette "add" box that opens the upload dialog
+- **Learn:** CSS Grid, Angular services calling a Python API, CORS (why the browser blocks requests between ports during development)
+- **Ask yourself:** Should filtering happen in Angular or in the API? For a personal library, either works. Which is simpler?
+
+### Phase 4: Reader and saved progress
+- [ ] Reader page with ngx-extended-pdf-viewer and an `<audio>` player
+- [ ] Play multiple audio files as one continuous timeline
+- [ ] Save `current_page` and `audio_position_seconds` every few seconds and on close
+- [ ] Auto-update status: `new` to `started` on first progress, `finished` at the end, plus the Mark as finished button
+- **Learn:** Angular component lifecycle, audio events (`timeupdate`, `ended`), debouncing (not saving 60 times a minute)
+- **Ask yourself:** If the app crashes, how much progress am I willing to lose? That decides how often you save.
+
+### Phase 5: Manual sync markers
+- [ ] **Mark page start** button that saves a marker
+- [ ] `sync_math.py` with `time_to_page()` and `page_to_time()`, plus **unit tests**
+- [ ] **Follow audio** toggle: pages turn as audio plays, and page flips move the audio
+- **Learn:** pure functions, `pytest`, preventing feedback loops (the page changing the audio, which changes the page, which changes the audio...)
+- **Ask yourself:** If I flip ahead just to peek, should the audio really jump? Maybe only when Follow audio is on.
+
+### Phase 6: Book note
+- [ ] One note per book, autosaved, shown in a side panel
+- **Learn:** autosave patterns, simple Markdown rendering
+
+### Phase 7: Desktop app
+- [ ] `desktop/launcher.py`: start FastAPI in a background thread and open a pywebview window
+- [ ] Have FastAPI serve the built Angular files
+- [ ] Build the `.exe` with PyInstaller and test it on a clean folder
+- **Learn:** threads, packaging, where a packaged app stores its data
+- **Ask yourself:** Tip - try a tiny packaging test early, even in Phase 1, so packaging surprises don't all arrive at the end.
+
+### Phase 8: Automatic alignment (Whisper)
+- [ ] Background job: transcribe the audio with faster-whisper, using a progress indicator
+- [ ] Match transcript words to PDF page text with rapidfuzz, and save auto markers
+- [ ] Let manual markers override auto ones
+- **Learn:** background tasks, caching expensive results, fuzzy matching
+- **Ask yourself:** Which Whisper model size gives "good enough" accuracy on my laptop in a reasonable time?
+
+### Phase 9: Extras
+- [ ] Highlights in several colours, like browser PDF viewers
+- [ ] EPUB support
+- [ ] Note sections for characters and cities, with page links
+- [ ] Make the repo public
+
+---
+
+## Design principles and key questions
+
+These are the questions to ask while designing each part. Write your answers in this section as you decide.
+
+**1. Local first and private**
+- Everything stays on the user's machine. Does any feature need the internet? If yes, can it work offline instead?
+
+**2. Never lose the user's place**
+- Saving progress is the app's most important job. What happens on a crash, a power cut, or a deleted file?
+
+**3. Separate files from facts**
+- Big files go in a folder, and small facts go in the database. Why not store the mp3 inside SQLite?
+
+**4. Keep the hard logic pure**
+- `sync_math.py` takes numbers in and gives numbers out, with no database and no UI. Why does that make it easy to test?
+
+**5. Manual first, automatic second**
+- Automatic features should *suggest*, and the user should always be able to correct them. How does the UI show which markers are auto and which are manual?
+
+**6. One timeline per book**
+- Many audio files behave as one long recording. Where in the code does the "file + offset" to "global seconds" conversion live, and is it only in one place?
+
+**7. Build in thin slices**
+- Every phase ends with something you can run. What is the smallest version of this feature I could demo today?
+
+**8. Respect copyright**
+- Books and audiobooks are never committed to Git. Only DRM-free files that you own are supported.
+
+---
+
+## Git workflow
+
+- Keep the repo **private while building**, then make it public at the end. Commit from day one anyway: Git is your backup and your undo button.
+- Commit small and often, with clear messages:
+  ```
+  git add .
+  git commit -m "Add upload endpoint for PDF and audio"
+  git push
+  ```
+- Optional: use a branch per phase (`git checkout -b phase-2-uploads`), then merge it into `main` when it works.
+
+### `.gitignore`
+
+```gitignore
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node / Angular
+node_modules/
+frontend/dist/
+.angular/
+
+# Build output
+backend/build/
+backend/dist/
+
+# Your library: never commit books or audio
+library/
+*.db
+*.sqlite
+*.mp3
+*.m4a
+*.m4b
+*.pdf
+*.epub
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+```
+
+---
+
+## Supported formats
+
+| Kind | Now | Later | Not supported |
+|---|---|---|---|
+| Audio | mp3, m4a, m4b, aac, ogg, wav, flac* | - | Audible `.aax`/`.aa` (DRM) |
+| Books | PDF (with real text for auto-sync) | EPUB, TXT | Kindle `.azw`/`.azw3`/`.kfx` with DRM |
+| Covers | jpg, png, embedded in audio, PDF first page | EPUB cover | - |
+
+\* Playback support depends on the browser engine inside the pywebview window. mp3 and m4a/m4b are safe everywhere.
+
+Primary language: English.
+
+---
+
+## Roadmap
+
+- [ ] Phase 0 - Setup
+- [ ] Phase 1 - Backend skeleton
+- [ ] Phase 2 - Uploads and metadata
+- [ ] Phase 3 - Bookshelf UI
+- [ ] Phase 4 - Reader and saved progress
+- [ ] Phase 5 - Manual sync markers
+- [ ] Phase 6 - Book note
+- [ ] Phase 7 - Desktop app
+- [ ] Phase 8 - Automatic alignment (Whisper)
+- [ ] Phase 9 - Highlights, EPUB, character and city notes
+
+---
+
+## Licences and copyright
+
+- Before making the repo public, choose a licence. MIT is the common simple choice for personal projects. Also check that every library you use allows it.
+- This project uses pypdfium2 instead of PyMuPDF partly for licensing: PyMuPDF is AGPL, which would require your whole project to use a compatible open licence if you publish it.
+- Whisper is open source under the MIT licence.
+- Only use DRM-free books and audio that you own. Never upload them to GitHub.
