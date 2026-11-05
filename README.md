@@ -583,6 +583,7 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-11-05 | The supported format lists live in `config.py` | Both the upload endpoint and the zip reader need them |
 | 2026-11-05 | The app icon (a book in the palette) is drawn by `backend/desktop/make_icon.py` with Pillow, and used for the `.exe` and the browser tab | Reproducible: change a colour and run it again |
 | 2026-11-05 | MIT licence (`LICENSE`); every library checked (table in "Licences and copyright"); PyAV's FFmpeg is the LGPL build; git history checked for private files | Ready to make the repository public |
+| 2026-11-05 | Key presses inside the note panel are stopped there (`stopPropagation`) | Bug found in use: the viewer's highlight tool listens on the whole window and took Backspace/Delete (and Ctrl+Z, Ctrl+A) as highlight commands, because its check only exempts `<input>` boxes, not the note's `<textarea>` |
 
 ---
 

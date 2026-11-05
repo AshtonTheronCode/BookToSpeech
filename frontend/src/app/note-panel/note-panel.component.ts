@@ -31,6 +31,10 @@ type SaveState = 'saved' | 'unsaved' | 'saving' | 'failed';
   imports: [DatePipe],
   templateUrl: './note-panel.component.html',
   styleUrl: './note-panel.component.scss',
+  // Keep key presses inside the note. The PDF viewer's highlight tool listens on the whole
+  // window and treats Backspace/Delete as "delete the selected highlight" (and Ctrl+Z, Ctrl+A
+  // as its own undo/select-all). It only leaves <input> boxes alone, not <textarea>.
+  host: { '(keydown)': '$event.stopPropagation()' },
 })
 export class NotePanelComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
