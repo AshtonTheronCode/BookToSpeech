@@ -216,18 +216,27 @@ ng serve
 
 ### 5. Run as a desktop app
 
-```bash
-cd frontend && ng build          # builds Angular into static files
-cd ../backend && python -m desktop.launcher   # opens the pywebview window
+```powershell
+cd frontend
+ng build                          # builds Angular into static files (frontend/dist)
+cd ..\backend
+.venv\Scripts\Activate.ps1
+python -m desktop.launcher        # FastAPI serves those files; opens the pywebview window
 ```
 
 ### 6. Build the double-click `.exe`
 
-```bash
-cd backend
-pyinstaller booktospeech.spec
-# Output: backend/dist/BookToSpeech/BookToSpeech.exe
+```powershell
+cd frontend
+ng build                                     # always rebuild Angular first - its files get bundled
+cd ..\backend
+.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt          # once: adds PyInstaller
+pyinstaller booktospeech.spec --noconfirm    # about 1-2 minutes
+# Output: backend\dist\BookToSpeech\BookToSpeech.exe (keep it next to its _internal folder)
 ```
+
+The packaged app uses the same library and database as development (`%LOCALAPPDATA%\BookToSpeech`). Its log is `%LOCALAPPDATA%\BookToSpeech\logs\booktospeech.log`.
 
 ---
 
@@ -406,7 +415,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - **Ask yourself:** If I flip ahead just to peek, should the audio really jump? Maybe only when Follow audio is on.
 
 ### Phase 6: Book note
-- [ ] One note per book, autosaved, shown in a side panel
+- [x] One note per book, autosaved, shown in a side panel
 - **Learn:** autosave patterns, simple Markdown rendering
 
 ### Phase 7: Desktop app
@@ -538,6 +547,13 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-11-05 | The note autosaves 1 second after you stop typing, when the panel closes, when you leave the reader, and when the window closes. It never saves before the note has loaded. | No Save button to forget, and a failed load can't overwrite a real note with an empty one |
 | 2026-11-05 | Markdown is rendered with `marked` (MIT), with single line breaks kept (`breaks: true`). The HTML is shown through Angular's `[innerHTML]`, which strips anything dangerous like `<script>`. | marked converts but doesn't filter, so Angular's sanitizer is the safety net |
 | 2026-11-05 | The note opens in a right-side panel (360 px) from a "Note" button, with Edit and Preview. Open/closed is remembered in the browser. Below 800 px wide, the panel covers the page instead. | Read and write side by side, as the README layout describes |
+| 2026-11-05 | FastAPI serves the built Angular files (`StaticFiles`) with an SPA fallback: unknown paths get `index.html`, except `/api/...`, which stays a real 404. Only when a build exists, so development still uses `ng serve`. | One server, one address in the desktop app; deep links like `/books/1` work |
+| 2026-11-05 | `.mjs` files are served as `text/javascript` (`mimetypes.add_type`) | Windows didn't know `.mjs`, so the PDF viewer's worker was sent as `text/plain` and wouldn't have run |
+| 2026-11-05 | The desktop launcher runs uvicorn in a daemon thread on a free port chosen by Windows, then opens a pywebview window; closing the window stops the server | Never clashes with the dev server on 8000 or another program |
+| 2026-11-05 | The first window close is cancelled, the page is asked to fire `pagehide` (its last saves), and the window closes 0.5 s later | Closing doesn't reliably fire `pagehide`, and waiting for JavaScript inside the `closing` handler would freeze the window |
+| 2026-11-05 | pywebview runs with `private_mode=False` and storage in `%LOCALAPPDATA%\BookToSpeech\webview` | Its default private mode would forget Follow audio and the note panel setting on every start |
+| 2026-11-05 | The packaged app writes its output to `%LOCALAPPDATA%\BookToSpeech\logs\booktospeech.log` (replaced on each start) | A windowed .exe has no console - printing would crash it, and the log helps find problems |
+| 2026-11-05 | PyInstaller "onedir" (a folder with `BookToSpeech.exe` + `_internal`), windowed, built from `backend/booktospeech.spec`. Uvicorn gets the app object with plain asyncio/h11. PyInstaller goes in `requirements-dev.txt`. | Fast start and fewer antivirus false alarms than one big .exe; no dynamic imports for PyInstaller to miss |
 
 ---
 
@@ -610,7 +626,7 @@ Primary language: English.
 - [x] Phase 3 - Bookshelf UI
 - [x] Phase 4 - Reader and saved progress
 - [x] Phase 5 - Manual sync markers
-- [ ] Phase 6 - Book note
+- [x] Phase 6 - Book note
 - [ ] Phase 7 - Desktop app
 - [ ] Phase 8 - Automatic alignment (Whisper)
 - [ ] Phase 9 - Highlights, EPUB, character and city notes

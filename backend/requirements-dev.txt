@@ -1,3 +1,4 @@
 # Everything the app needs, plus tools only used while developing
 -r requirements.txt
 pytest
+pyinstaller
