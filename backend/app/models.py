@@ -160,6 +160,13 @@ class SyncMap(SQLModel):
     page_starts: list[float]
 
 
+class AlignmentRead(SQLModel):
+    state: str  # idle | running | done | failed | cancelled
+    progress: float  # 0 to 1
+    message: str
+    markers_added: int
+
+
 class NoteRead(SQLModel):
     content: str
     updated_at: datetime | None  # None until the first save

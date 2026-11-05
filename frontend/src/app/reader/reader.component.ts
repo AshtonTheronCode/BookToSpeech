@@ -1,9 +1,18 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgxExtendedPdfViewerModule } from 'ngx-extended-pdf-viewer';
 
 import { NotePanelComponent } from '../note-panel/note-panel.component';
-import { ApiService, BookDetail, BookStatus, MarkerRead, Progress, SyncMap } from '../services/api.service';
+import {
+  AlignmentStatus,
+  ApiService,
+  BookDetail,
+  BookStatus,
+  MarkerRead,
+  Progress,
+  SyncMap,
+} from '../services/api.service';
 import { AudioPlayerComponent } from './audio-player/audio-player.component';
 import { pageAt, startOfPage } from './sync';
 import { formatTime } from './timeline';
@@ -11,6 +20,7 @@ import { formatTime } from './timeline';
 const SAVE_INTERVAL_MS = 5000; // at most 5 seconds lost on a crash
 const PAGE_SAVE_DELAY_MS = 1000; // flicking through pages saves once, after you stop
 const UNDO_VISIBLE_MS = 8000; // how long "Marker saved - Undo" stays on screen
+const AUTO_SYNC_POLL_MS = 2000; // how often to ask the server how far Whisper is
 const FOLLOW_SETTING_KEY = 'bts.followAudio';
 const NOTE_OPEN_SETTING_KEY = 'bts.noteOpen';
 
@@ -61,9 +71,16 @@ export class ReaderComponent implements OnInit, OnDestroy {
   lastMarker = signal<MarkerRead | null>(null);
   canSync = computed(() => this.pageStarts().length > 0);
 
+  // Whisper auto-sync (Phase 8)
+  autoSync = signal<AlignmentStatus | null>(null);
+  autoSyncError = signal<string | null>(null);
+  autoSyncRunning = computed(() => this.autoSync()?.state === 'running');
+  autoSyncPercent = computed(() => Math.round((this.autoSync()?.progress ?? 0) * 100));
+
   readonly formatTime = formatTime;
   private player = viewChild(AudioPlayerComponent);
   private undoTimer?: ReturnType<typeof setTimeout>;
+  private autoSyncTimer?: ReturnType<typeof setInterval>;
 
   private audioPosition = 0;
   private lastSaved: Progress | null = null;
@@ -89,6 +106,8 @@ export class ReaderComponent implements OnInit, OnDestroy {
         this.book.set(book);
         if (book.has_book && book.has_audio) {
           this.api.getSync(this.bookId).subscribe((map) => this.applySyncMap(map));
+          // Whisper may still be working on this book from before
+          this.api.getAlignment(this.bookId).subscribe((status) => this.applyAutoSync(status));
         }
       },
       error: () => this.loadError.set('This book could not be loaded. Is the server running?'),
@@ -101,6 +120,7 @@ export class ReaderComponent implements OnInit, OnDestroy {
     clearInterval(this.saveTimer);
     clearTimeout(this.pageSaveTimer);
     clearTimeout(this.undoTimer);
+    clearInterval(this.autoSyncTimer); // Whisper keeps working on the server; we just stop asking
     window.removeEventListener('pagehide', this.onWindowClosing);
     this.save(); // leaving the reader, e.g. "Back to shelf"
   }
@@ -214,9 +234,43 @@ export class ReaderComponent implements OnInit, OnDestroy {
 
   clearMarkers(): void {
     const count = this.markers().length;
-    const message = `Remove all ${count} markers for this book? Pages go back to being spread evenly over the audio.`;
+    const message =
+      `Remove all ${count} markers for this book, manual and auto? ` +
+      'Pages go back to being spread evenly over the audio.';
     if (count > 0 && confirm(message)) {
       this.api.clearMarkers(this.bookId).subscribe((map) => this.applySyncMap(map));
+    }
+  }
+
+  startAutoSync(): void {
+    this.autoSyncError.set(null);
+    this.api.startAlignment(this.bookId).subscribe({
+      next: (status) => this.applyAutoSync(status),
+      // 409: Whisper is busy with another book; 400: this book can't be synced
+      error: (err: HttpErrorResponse) =>
+        this.autoSyncError.set(typeof err.error?.detail === 'string' ? err.error.detail : 'Auto-sync could not start.'),
+    });
+  }
+
+  cancelAutoSync(): void {
+    this.api.cancelAlignment(this.bookId).subscribe((status) => this.applyAutoSync(status));
+  }
+
+  /** Shows a status and polls while the job runs. When it finishes, loads the new markers. */
+  private applyAutoSync(status: AlignmentStatus): void {
+    const wasRunning = this.autoSyncRunning();
+    this.autoSync.set(status);
+    if (status.state === 'running' && this.autoSyncTimer === undefined) {
+      this.autoSyncTimer = setInterval(
+        () => this.api.getAlignment(this.bookId).subscribe((next) => this.applyAutoSync(next)),
+        AUTO_SYNC_POLL_MS,
+      );
+    } else if (status.state !== 'running') {
+      clearInterval(this.autoSyncTimer);
+      this.autoSyncTimer = undefined;
+      if (wasRunning && status.state === 'done') {
+        this.api.getSync(this.bookId).subscribe((map) => this.applySyncMap(map));
+      }
     }
   }
 

@@ -419,9 +419,9 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - **Learn:** autosave patterns, simple Markdown rendering
 
 ### Phase 7: Desktop app
-- [ ] `desktop/launcher.py`: start FastAPI in a background thread and open a pywebview window
-- [ ] Have FastAPI serve the built Angular files
-- [ ] Build the `.exe` with PyInstaller and test it on a clean folder
+- [x] `desktop/launcher.py`: start FastAPI in a background thread and open a pywebview window
+- [x] Have FastAPI serve the built Angular files
+- [x] Build the `.exe` with PyInstaller and test it on a clean folder
 - **Learn:** threads, packaging, where a packaged app stores its data
 - **Ask yourself:** Tip - try a tiny packaging test early, even in Phase 1, so packaging surprises don't all arrive at the end.
 - **Note:** add `pywebview>=6` to `requirements.txt`, not plain `pywebview`, otherwise pip can silently install an old 3.x version.
@@ -554,6 +554,16 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-11-05 | pywebview runs with `private_mode=False` and storage in `%LOCALAPPDATA%\BookToSpeech\webview` | Its default private mode would forget Follow audio and the note panel setting on every start |
 | 2026-11-05 | The packaged app writes its output to `%LOCALAPPDATA%\BookToSpeech\logs\booktospeech.log` (replaced on each start) | A windowed .exe has no console - printing would crash it, and the log helps find problems |
 | 2026-11-05 | PyInstaller "onedir" (a folder with `BookToSpeech.exe` + `_internal`), windowed, built from `backend/booktospeech.spec`. Uvicorn gets the app object with plain asyncio/h11. PyInstaller goes in `requirements-dev.txt`. | Fast start and fewer antivirus false alarms than one big .exe; no dynamic imports for PyInstaller to miss |
+| 2026-11-05 | Re-check done: faster-whisper runs on Python 3.14, with `av<19` pinned | faster-whisper 1.2.1 passes `av.open(metadata_errors=...)`, which PyAV 19 removed; PyAV 18 works |
+| 2026-11-05 | Whisper model: `base`. Measured on this laptop with 2 minutes of the real audiobook: 26x real time on the GPU, 15x on the CPU (about 26 / 45 minutes for 11 hours). `small` was 2-3x slower. | Matching only needs the first words of each page, fuzzily; base found the same words at the same times as small |
+| 2026-11-05 | GPU (`cuda`, float16) when an NVIDIA GPU is available, otherwise CPU (`int8`, half the cores). A GPU failure, when loading or mid-transcription, falls back to the CPU. | On this laptop the CUDA libraries come from HP's OMEN software, so other PCs may not have them |
+| 2026-11-05 | The model downloads once (about 150 MB) to `%LOCALAPPDATA%\BookToSpeech\models`; after that it loads with `local_files_only` | Design principle 1: after the first download, auto-sync works offline |
+| 2026-11-05 | Transcripts are cached per audio file as `transcript_001.json` next to `audio_001.mp3` (with the model name inside) | Transcribing is the slow part: a re-run took 5 s instead of 246 s, and a cancelled job keeps its finished parts |
+| 2026-11-05 | Matching: the first 8 words of each page, rapidfuzz `ratio` of at least 80, windows of 7-9 words (Whisper splits and merges words), searching forward only, up to 4,000 words past the previous match. Pages with fewer than 4 words are skipped. | Tolerates misheard names; forward-only is fast and avoids false matches on repeated phrases. Tested: page 5 found at 0:23, where "Voices of the Past" is spoken. |
+| 2026-11-05 | Auto-sync starts from a button in the Markers panel; one job at a time (409 otherwise); progress is polled every 2 s; Cancel stops after the current step (up to about 40 s while a part is being prepared) | Heavy work only when you choose; faster-whisper can't be interrupted while it decodes a file |
+| 2026-11-05 | Re-running replaces all auto markers. Manual markers are never touched, and auto markers that contradict a manual one are dropped. | Design principle 5: automatic suggests, manual corrects |
+| 2026-11-05 | faster-whisper is imported only inside the background job | It's a heavy import, and most app starts never use it |
+| 2026-11-05 | The `.spec` bundles faster-whisper's voice-detection model and ctranslate2's DLLs (no PyInstaller hooks exist for them). The app folder grew from 79 MB to 302 MB. | Tested: auto-sync works inside the packaged .exe |
 
 ---
 
@@ -627,7 +637,7 @@ Primary language: English.
 - [x] Phase 4 - Reader and saved progress
 - [x] Phase 5 - Manual sync markers
 - [x] Phase 6 - Book note
-- [ ] Phase 7 - Desktop app
+- [x] Phase 7 - Desktop app
 - [ ] Phase 8 - Automatic alignment (Whisper)
 - [ ] Phase 9 - Highlights, EPUB, character and city notes
 

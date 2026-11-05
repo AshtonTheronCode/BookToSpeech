@@ -52,6 +52,14 @@ export interface SyncMap {
   page_starts: number[];
 }
 
+/** Mirrors AlignmentRead: the Whisper auto-sync job for one book. */
+export interface AlignmentStatus {
+  state: 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
+  progress: number; // 0 to 1
+  message: string;
+  markers_added: number;
+}
+
 export interface NoteRead {
   content: string;
   /** null until the note is saved for the first time */
@@ -109,6 +117,18 @@ export class ApiService {
 
   clearMarkers(id: number): Observable<SyncMap> {
     return this.http.delete<SyncMap>(`/api/books/${id}/markers`);
+  }
+
+  getAlignment(id: number): Observable<AlignmentStatus> {
+    return this.http.get<AlignmentStatus>(`/api/books/${id}/alignment`);
+  }
+
+  startAlignment(id: number): Observable<AlignmentStatus> {
+    return this.http.post<AlignmentStatus>(`/api/books/${id}/alignment`, null);
+  }
+
+  cancelAlignment(id: number): Observable<AlignmentStatus> {
+    return this.http.delete<AlignmentStatus>(`/api/books/${id}/alignment`);
   }
 
   getNote(id: number): Observable<NoteRead> {

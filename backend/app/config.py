@@ -9,6 +9,8 @@ LIBRARY_DIR: Path = DATA_DIR / "library"
 DATABASE_PATH: Path = DATA_DIR / "booktospeech.db"
 # Uploads are saved here first, then moved into LIBRARY_DIR
 UPLOAD_TEMP_DIR: Path = DATA_DIR / "tmp"
+# Whisper models, downloaded once on first use (about 150 MB for "base")
+MODELS_DIR: Path = DATA_DIR / "models"
 # The desktop app writes its output here (a windowed .exe has no console)
 LOG_DIR: Path = DATA_DIR / "logs"
 # The desktop window's browser storage, so settings like "Follow audio" survive a restart

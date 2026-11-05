@@ -30,6 +30,9 @@
           (click)="showMarkers.set(!showMarkers())"
         >
           Markers ({{ markers().length }})
+          @if (autoSyncRunning()) {
+            - auto-sync {{ autoSyncPercent() }}%
+          }
         </button>
       </div>
     }
@@ -68,6 +71,31 @@
           Clear all
         </button>
       </div>
+
+      <div class="auto-sync">
+        @if (autoSyncRunning()) {
+          <progress max="100" [value]="autoSyncPercent()"></progress>
+          <p class="auto-sync-status" role="status">
+            {{ autoSync()?.message }} - {{ autoSyncPercent() }}%
+            <button type="button" class="link-button" (click)="cancelAutoSync()">Cancel</button>
+          </p>
+        } @else {
+          <button type="button" class="mark-button" (click)="startAutoSync()">Auto-sync with Whisper</button>
+          @if (autoSync(); as last) {
+            @if (last.state !== 'idle') {
+              <p class="auto-sync-status" role="status">{{ last.message }}</p>
+            }
+          }
+          <p class="panel-hint">
+            Whisper listens to the whole book and places "auto" markers (about half an hour for an 11-hour book).
+            Your manual markers are kept, and they win over nearby auto ones.
+          </p>
+        }
+        @if (autoSyncError(); as error) {
+          <p class="auto-sync-status" role="alert">{{ error }}</p>
+        }
+      </div>
+
       @for (marker of markers(); track marker.id) {
         <div class="marker-row">
           <span class="marker-page">Page {{ marker.page }}</span>

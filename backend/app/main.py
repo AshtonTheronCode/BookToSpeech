@@ -11,7 +11,7 @@ from starlette.types import Scope
 from app import models  # noqa: F401 - importing registers the tables with SQLModel
 from app.config import FRONTEND_DIR, LIBRARY_DIR
 from app.database import create_db_and_tables
-from app.routers import books
+from app.routers import alignment, books
 from app.services.storage import clear_temp_uploads
 
 # Python guesses content types from a table that, on Windows, may not know .mjs.
@@ -45,6 +45,7 @@ class SpaStaticFiles(StaticFiles):
 
 app = FastAPI(title="BookToSpeech", lifespan=lifespan)
 app.include_router(books.router)
+app.include_router(alignment.router)
 
 
 @app.get("/api/health")
