@@ -22,7 +22,15 @@
         >
           Page {{ page() + 1 }} starts now
         </button>
-        <span class="marker-count">{{ markerCount() }} {{ markerCount() === 1 ? 'marker' : 'markers' }}</span>
+        <button
+          type="button"
+          class="markers-toggle"
+          [class.open]="showMarkers()"
+          [attr.aria-expanded]="showMarkers()"
+          (click)="showMarkers.set(!showMarkers())"
+        >
+          Markers ({{ markers().length }})
+        </button>
       </div>
     }
     <button type="button" class="status-button" (click)="toggleFinished()">
@@ -36,14 +44,66 @@
   @if (markerFailed()) {
     <p class="warning" role="alert">That marker wasn't saved. Is the server running?</p>
   }
+  @if (lastMarker(); as marker) {
+    <p class="notice" role="status">
+      Marker saved: page {{ marker.page }} starts at {{ formatTime(marker.audio_seconds) }}
+      <button type="button" class="link-button" (click)="undoMarker()">Undo</button>
+    </p>
+  }
+
+  @if (showMarkers() && canSync()) {
+    <section class="markers-panel" aria-label="Sync markers">
+      <div class="panel-head">
+        <h2>Markers</h2>
+        <button type="button" class="link-button" (click)="clearMarkers()" [disabled]="markers().length === 0">
+          Clear all
+        </button>
+      </div>
+      @for (marker of markers(); track marker.id) {
+        <div class="marker-row">
+          <span class="marker-page">Page {{ marker.page }}</span>
+          <span class="marker-time">{{ formatTime(marker.audio_seconds) }}</span>
+          @if (marker.source === 'auto') {
+            <span class="marker-auto">auto</span>
+          }
+          <button
+            type="button"
+            class="link-button"
+            (click)="deleteMarker(marker)"
+            [attr.aria-label]="'Remove the marker for page ' + marker.page"
+          >
+            Remove
+          </button>
+        </div>
+      } @empty {
+        <p class="panel-empty">
+          No markers yet, so pages are spread evenly over the audio. Play the book and click
+          "Page X starts now" each time the narrator starts a new page.
+        </p>
+      }
+    </section>
+  }
 
   <main class="content">
     @if (book.pdf_url) {
+      <!-- Arrows only turn pages; they never create markers -->
+      <button
+        type="button"
+        class="page-arrow"
+        (click)="turnPage(-1)"
+        [disabled]="page() <= 1"
+        aria-label="Previous page"
+      >
+        &#8249;
+      </button>
       <ngx-extended-pdf-viewer
+        class="viewer"
         [src]="book.pdf_url"
         [page]="page()"
         (pageChange)="onPageChange($event)"
         (pagesLoaded)="onPdfLoaded()"
+        pageViewMode="single"
+        [ignoreKeys]="['LEFT', 'RIGHT']"
         height="100%"
         backgroundColor="#502D55"
         [showOpenFileButton]="false"
@@ -57,6 +117,15 @@
         [showSignatureEditor]="false"
         [showCommentEditor]="false"
       />
+      <button
+        type="button"
+        class="page-arrow"
+        (click)="turnPage(1)"
+        [disabled]="page() >= (book.page_count ?? 1)"
+        aria-label="Next page"
+      >
+        &#8250;
+      </button>
     } @else {
       <!-- Audio-only book: show the cover while listening -->
       <div class="audio-only">

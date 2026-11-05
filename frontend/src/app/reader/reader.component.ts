@@ -2,12 +2,14 @@ import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild } fro
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgxExtendedPdfViewerModule } from 'ngx-extended-pdf-viewer';
 
-import { ApiService, BookDetail, BookStatus, Progress, SyncMap } from '../services/api.service';
+import { ApiService, BookDetail, BookStatus, MarkerRead, Progress, SyncMap } from '../services/api.service';
 import { AudioPlayerComponent } from './audio-player/audio-player.component';
 import { pageAt, startOfPage } from './sync';
+import { formatTime } from './timeline';
 
 const SAVE_INTERVAL_MS = 5000; // at most 5 seconds lost on a crash
 const PAGE_SAVE_DELAY_MS = 1000; // flicking through pages saves once, after you stop
+const UNDO_VISIBLE_MS = 8000; // how long "Marker saved - Undo" stays on screen
 const FOLLOW_SETTING_KEY = 'bts.followAudio';
 
 // localStorage can be blocked (private windows, strict settings), so never let it break the reader
@@ -32,6 +34,8 @@ function writeFollowSetting(on: boolean): void {
   imports: [NgxExtendedPdfViewerModule, RouterLink, AudioPlayerComponent],
   templateUrl: './reader.component.html',
   styleUrl: './reader.component.scss',
+  // Listen to keys on the whole window, like a global KeyDown handler
+  host: { '(window:keydown)': 'onKeyDown($event)' },
 })
 export class ReaderComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
@@ -45,12 +49,17 @@ export class ReaderComponent implements OnInit, OnDestroy {
 
   // Sync (Phase 5): only for books with both a PDF and audio
   pageStarts = signal<number[]>([]);
-  markerCount = signal(0);
+  markers = signal<MarkerRead[]>([]);
   markerFailed = signal(false);
   followAudio = signal(readFollowSetting());
+  showMarkers = signal(false);
+  /** The marker just placed, offered for Undo for a few seconds */
+  lastMarker = signal<MarkerRead | null>(null);
   canSync = computed(() => this.pageStarts().length > 0);
 
+  readonly formatTime = formatTime;
   private player = viewChild(AudioPlayerComponent);
+  private undoTimer?: ReturnType<typeof setTimeout>;
 
   private audioPosition = 0;
   private lastSaved: Progress | null = null;
@@ -87,6 +96,7 @@ export class ReaderComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearInterval(this.saveTimer);
     clearTimeout(this.pageSaveTimer);
+    clearTimeout(this.undoTimer);
     window.removeEventListener('pagehide', this.onWindowClosing);
     this.save(); // leaving the reader, e.g. "Back to shelf"
   }
@@ -104,7 +114,35 @@ export class ReaderComponent implements OnInit, OnDestroy {
     if (!this.pdfReady || page === undefined || page === this.page()) {
       return;
     }
-    // A page we didn't set: the user turned it
+    this.userTurnedTo(page); // a page we didn't set: the user turned it in the viewer
+  }
+
+  /** The arrow buttons and arrow keys. They only turn pages - they never create markers. */
+  turnPage(step: number): void {
+    const pageCount = this.book()?.page_count ?? 1;
+    const page = Math.min(Math.max(1, this.page() + step), pageCount);
+    if (page !== this.page()) {
+      this.userTurnedTo(page);
+    }
+  }
+
+  onKeyDown(event: KeyboardEvent): void {
+    // Leave arrow keys alone in form fields: they move the seek bar and the speed list
+    const target = event.target as HTMLElement;
+    const inField = ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
+    if (inField || event.altKey || event.ctrlKey || event.metaKey || !this.book()?.pdf_url) {
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      this.turnPage(-1);
+      event.preventDefault();
+    } else if (event.key === 'ArrowRight') {
+      this.turnPage(1);
+      event.preventDefault();
+    }
+  }
+
+  private userTurnedTo(page: number): void {
     this.page.set(page);
     if (this.followAudio() && this.canSync()) {
       this.player()?.seekTo(startOfPage(this.pageStarts(), page));
@@ -144,14 +182,44 @@ export class ReaderComponent implements OnInit, OnDestroy {
       next: (map) => {
         this.applySyncMap(map);
         this.markerFailed.set(false);
+        this.offerUndo(map.markers.find((marker) => marker.page === next) ?? null);
       },
       error: () => this.markerFailed.set(true),
     });
   }
 
+  /** Removes the marker just placed and turns back to the page before it. */
+  undoMarker(): void {
+    const marker = this.lastMarker();
+    if (!marker) {
+      return;
+    }
+    this.lastMarker.set(null);
+    this.page.set(Math.max(1, marker.page - 1)); // turned by us: the audio stays put
+    this.api.deleteMarker(this.bookId, marker.id).subscribe((map) => this.applySyncMap(map));
+  }
+
+  deleteMarker(marker: MarkerRead): void {
+    this.api.deleteMarker(this.bookId, marker.id).subscribe((map) => this.applySyncMap(map));
+  }
+
+  clearMarkers(): void {
+    const count = this.markers().length;
+    const message = `Remove all ${count} markers for this book? Pages go back to being spread evenly over the audio.`;
+    if (count > 0 && confirm(message)) {
+      this.api.clearMarkers(this.bookId).subscribe((map) => this.applySyncMap(map));
+    }
+  }
+
+  private offerUndo(marker: MarkerRead | null): void {
+    this.lastMarker.set(marker);
+    clearTimeout(this.undoTimer);
+    this.undoTimer = setTimeout(() => this.lastMarker.set(null), UNDO_VISIBLE_MS);
+  }
+
   private applySyncMap(map: SyncMap): void {
     this.pageStarts.set(map.page_starts);
-    this.markerCount.set(map.markers.length);
+    this.markers.set(map.markers);
   }
 
   onAudioFinished(): void {

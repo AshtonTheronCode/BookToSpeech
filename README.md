@@ -398,10 +398,10 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - **Ask yourself:** If the app crashes, how much progress am I willing to lose? That decides how often you save.
 
 ### Phase 5: Manual sync markers
-- [ ] **Mark page start** button that saves a marker
-- [ ] `sync_math.py` with `time_to_page()` and `page_to_time()`, plus **unit tests**
-- [ ] **Follow audio** toggle: pages turn as audio plays, and page flips move the audio
-- [ ] The page follows the audio in **both directions**: going back (for example -30 s, or dragging the seek bar) onto the previous page turns the page back too. The player already reports every position change, including backwards jumps.
+- [x] **Mark page start** button that saves a marker
+- [x] `sync_math.py` with `time_to_page()` and `page_to_time()`, plus **unit tests**
+- [x] **Follow audio** toggle: pages turn as audio plays, and page flips move the audio
+- [x] The page follows the audio in **both directions**: going back (for example -30 s, or dragging the seek bar) onto the previous page turns the page back too. The player already reports every position change, including backwards jumps.
 - **Learn:** pure functions, `pytest`, preventing feedback loops (the page changing the audio, which changes the page, which changes the audio...)
 - **Ask yourself:** If I flip ahead just to peek, should the audio really jump? Maybe only when Follow audio is on.
 
@@ -531,6 +531,9 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-11-05 | Feedback loop: the reader sets its own page first, so the viewer's report of that page is an echo and is ignored. Only a page the user turns moves the audio, and only while Follow audio is on. | Prevents audio -> page -> audio loops, and lets you peek at other pages with Follow audio off |
 | 2026-11-05 | `pytest` goes in `requirements-dev.txt` (which includes `requirements.txt`) | Test tools aren't part of the app, like npm's devDependencies |
 | 2026-11-05 | `SyncMarker.source` is `manual` or `auto` | Ready for Whisper's markers in Phase 8, and manual ones can be told apart |
+| 2026-11-05 | The PDF shows one page at a time (`pageViewMode="single"`), with large < > arrows beside the page and the Left/Right arrow keys | Reads like a digital book. Instant turns suit Follow audio turning pages by itself. |
+| 2026-11-05 | Arrows and arrow keys only turn pages - they never create markers. The viewer's own arrow keys are switched off (`ignoreKeys`) so one key press can't turn two pages. | The first test showed the marker button being used to flip pages, which placed 19 wrong markers in 16 seconds |
+| 2026-11-05 | After each marker an "Undo" appears for 8 seconds. A Markers panel lists every marker with Remove, plus "Clear all" (with a confirmation). New endpoints: `DELETE /api/books/{id}/markers/{marker_id}` and `DELETE /api/books/{id}/markers`. | Design principle 5: the user can always correct. Undo removes the new marker only; markers it replaced aren't brought back. |
 
 ---
 
@@ -602,7 +605,7 @@ Primary language: English.
 - [x] Phase 2 - Uploads and metadata
 - [x] Phase 3 - Bookshelf UI
 - [x] Phase 4 - Reader and saved progress
-- [ ] Phase 5 - Manual sync markers
+- [x] Phase 5 - Manual sync markers
 - [ ] Phase 6 - Book note
 - [ ] Phase 7 - Desktop app
 - [ ] Phase 8 - Automatic alignment (Whisper)

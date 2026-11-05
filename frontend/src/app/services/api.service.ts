@@ -97,6 +97,14 @@ export class ApiService {
     return this.http.post<SyncMap>(`/api/books/${id}/markers`, { page, audio_seconds: audioSeconds });
   }
 
+  deleteMarker(id: number, markerId: number): Observable<SyncMap> {
+    return this.http.delete<SyncMap>(`/api/books/${id}/markers/${markerId}`);
+  }
+
+  clearMarkers(id: number): Observable<SyncMap> {
+    return this.http.delete<SyncMap>(`/api/books/${id}/markers`);
+  }
+
   setStatus(id: number, status: BookStatus): Observable<BookRead> {
     return this.http.put<BookRead>(`/api/books/${id}/status`, { status });
   }

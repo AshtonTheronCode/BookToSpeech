@@ -75,9 +75,96 @@
   }
 }
 
-.marker-count {
-  font-size: 0.85rem;
-  opacity: 0.85;
+.markers-toggle {
+  padding: 6px 12px;
+  border: 1px solid var(--bts-accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--bts-text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  &.open {
+    background: rgb(246 219 192 / 0.15);
+  }
+}
+
+// Text-style buttons: Undo, Remove, Clear all
+.link-button {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.notice {
+  margin: 0 16px 12px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--bts-card);
+}
+
+.markers-panel {
+  max-height: 35vh;
+  margin: 0 16px 12px;
+  padding: 12px 16px;
+  overflow-y: auto; // a long list scrolls inside the panel
+  border-radius: 8px;
+  background: var(--bts-card);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+.marker-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0;
+  border-top: 1px solid rgb(248 244 233 / 0.15);
+}
+
+.marker-page {
+  min-width: 5.5em;
+  font-weight: 600;
+}
+
+.marker-time {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.marker-auto {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bts-accent);
+  color: var(--bts-bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.panel-empty {
+  margin: 0;
+  opacity: 0.9;
 }
 
 .status-button {
@@ -91,16 +178,44 @@
   cursor: pointer;
 }
 
+// Arrow | single page | arrow
 .content {
+  display: flex;
   flex: 1;
-  min-height: 0; // allows the viewer to shrink and scroll instead of pushing the player off-screen
+  min-height: 0; // allows the viewer to shrink instead of pushing the player off-screen
+}
+
+.viewer {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.page-arrow {
+  flex: 0 0 64px;
+  border: none;
+  background: transparent;
+  color: var(--bts-accent);
+  font-size: 3.5rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: rgb(246 219 192 / 0.12);
+  }
+
+  &:disabled {
+    opacity: 0.25;
+    cursor: default;
+  }
 }
 
 .audio-only {
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
-  height: 100%;
   padding: 16px;
   box-sizing: border-box;
 }

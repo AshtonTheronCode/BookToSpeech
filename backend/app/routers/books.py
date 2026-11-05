@@ -191,6 +191,26 @@ def add_marker(book_id: int, marker: MarkerCreate, session: SessionDep) -> SyncM
     return build_sync_map(book)
 
 
+@router.delete("/{book_id}/markers/{marker_id}")
+def delete_marker(book_id: int, marker_id: int, session: SessionDep) -> SyncMap:
+    marker = session.get(SyncMarker, marker_id)
+    if marker is None or marker.book_id != book_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Marker not found")
+    session.delete(marker)
+    session.commit()
+    return build_sync_map(get_book_or_404(session, book_id))
+
+
+@router.delete("/{book_id}/markers")
+def clear_markers(book_id: int, session: SessionDep) -> SyncMap:
+    book = get_book_or_404(session, book_id)
+    for marker in book.sync_markers:
+        session.delete(marker)
+    session.commit()
+    session.refresh(book)
+    return build_sync_map(book)
+
+
 @router.put("/{book_id}/status")
 def set_status(book_id: int, update: StatusUpdate, session: SessionDep) -> BookRead:
     book = get_book_or_404(session, book_id)
