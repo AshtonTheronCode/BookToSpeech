@@ -16,10 +16,15 @@ from app.models import (
     BookDetail,
     BookRead,
     BookStatus,
+    MarkerCreate,
+    MarkerRead,
     ProgressUpdate,
     StatusUpdate,
+    SyncMap,
+    SyncMarker,
     total_duration,
 )
+from app.services.sync_math import contradicts, page_starts
 from app.services.metadata import (
     AudioTags,
     PdfInfo,
@@ -142,6 +147,48 @@ def save_progress(book_id: int, progress: ProgressUpdate, session: SessionDep) -
     session.commit()
     session.refresh(book)
     return BookRead.from_book(book)
+
+
+def build_sync_map(book: Book) -> SyncMap:
+    markers = sorted(book.sync_markers, key=lambda marker: marker.page)
+    total = total_duration(book)
+    starts: list[float] = []
+    if book.page_count and total:  # sync needs both a PDF and audio
+        starts = page_starts([(m.page, m.audio_seconds) for m in markers], book.page_count, total)
+    return SyncMap(
+        markers=[
+            MarkerRead(id=m.id, page=m.page, audio_seconds=m.audio_seconds, source=m.source)
+            for m in markers
+        ],
+        page_starts=starts,
+    )
+
+
+@router.get("/{book_id}/sync")
+def get_sync(book_id: int, session: SessionDep) -> SyncMap:
+    return build_sync_map(get_book_or_404(session, book_id))
+
+
+@router.post("/{book_id}/markers", status_code=status.HTTP_201_CREATED)
+def add_marker(book_id: int, marker: MarkerCreate, session: SessionDep) -> SyncMap:
+    book = get_book_or_404(session, book_id)
+    total = total_duration(book)
+    if not book.page_count or total is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Sync needs a PDF and audio with known durations")
+    if marker.page > book.page_count:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"This book only has {book.page_count} pages")
+    if marker.audio_seconds > total:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That time is past the end of the audio")
+
+    # Newest wins: remove older markers that can't both be right with this one
+    new = (marker.page, marker.audio_seconds)
+    for old in book.sync_markers:
+        if contradicts((old.page, old.audio_seconds), new):
+            session.delete(old)
+    session.add(SyncMarker(book_id=book_id, page=marker.page, audio_seconds=marker.audio_seconds))
+    session.commit()
+    session.refresh(book)
+    return build_sync_map(book)
 
 
 @router.put("/{book_id}/status")

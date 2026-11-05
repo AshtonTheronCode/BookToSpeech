@@ -1,12 +1,31 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgxExtendedPdfViewerModule } from 'ngx-extended-pdf-viewer';
 
-import { ApiService, BookDetail, BookStatus, Progress } from '../services/api.service';
+import { ApiService, BookDetail, BookStatus, Progress, SyncMap } from '../services/api.service';
 import { AudioPlayerComponent } from './audio-player/audio-player.component';
+import { pageAt, startOfPage } from './sync';
 
 const SAVE_INTERVAL_MS = 5000; // at most 5 seconds lost on a crash
 const PAGE_SAVE_DELAY_MS = 1000; // flicking through pages saves once, after you stop
+const FOLLOW_SETTING_KEY = 'bts.followAudio';
+
+// localStorage can be blocked (private windows, strict settings), so never let it break the reader
+function readFollowSetting(): boolean {
+  try {
+    return localStorage.getItem(FOLLOW_SETTING_KEY) !== 'false'; // on unless switched off
+  } catch {
+    return true;
+  }
+}
+
+function writeFollowSetting(on: boolean): void {
+  try {
+    localStorage.setItem(FOLLOW_SETTING_KEY, String(on));
+  } catch {
+    // not remembered this time - nothing else breaks
+  }
+}
 
 @Component({
   selector: 'app-reader',
@@ -23,6 +42,15 @@ export class ReaderComponent implements OnInit, OnDestroy {
   saveFailed = signal(false);
   page = signal(1);
   status = signal<BookStatus>('new');
+
+  // Sync (Phase 5): only for books with both a PDF and audio
+  pageStarts = signal<number[]>([]);
+  markerCount = signal(0);
+  markerFailed = signal(false);
+  followAudio = signal(readFollowSetting());
+  canSync = computed(() => this.pageStarts().length > 0);
+
+  private player = viewChild(AudioPlayerComponent);
 
   private audioPosition = 0;
   private lastSaved: Progress | null = null;
@@ -46,6 +74,9 @@ export class ReaderComponent implements OnInit, OnDestroy {
         this.audioPosition = book.audio_position_seconds;
         this.lastSaved = this.currentProgress();
         this.book.set(book);
+        if (book.has_book && book.has_audio) {
+          this.api.getSync(this.bookId).subscribe((map) => this.applySyncMap(map));
+        }
       },
       error: () => this.loadError.set('This book could not be loaded. Is the server running?'),
     });
@@ -64,17 +95,63 @@ export class ReaderComponent implements OnInit, OnDestroy {
     this.pdfReady = true;
   }
 
+  /**
+   * The viewer reports every page change - including the ones we caused.
+   * Whenever we turn the page ourselves we set `page` first, so the viewer's report
+   * matches it and is ignored here. That breaks the loop: audio -> page -> audio -> ...
+   */
   onPageChange(page: number | undefined): void {
-    if (!this.pdfReady || page === undefined) {
+    if (!this.pdfReady || page === undefined || page === this.page()) {
       return;
     }
+    // A page we didn't set: the user turned it
     this.page.set(page);
+    if (this.followAudio() && this.canSync()) {
+      this.player()?.seekTo(startOfPage(this.pageStarts(), page));
+    }
     clearTimeout(this.pageSaveTimer);
     this.pageSaveTimer = setTimeout(() => this.save(), PAGE_SAVE_DELAY_MS);
   }
 
+  /** Called on every position change: playback, skips and seeks, forwards or backwards. */
   onAudioPosition(seconds: number): void {
     this.audioPosition = seconds;
+    if (this.followAudio() && this.canSync() && this.pdfReady) {
+      const page = pageAt(this.pageStarts(), seconds);
+      if (page !== this.page()) {
+        this.page.set(page); // the viewer follows through its [page] binding
+      }
+    }
+  }
+
+  toggleFollow(): void {
+    this.followAudio.update((on) => !on);
+    writeFollowSetting(this.followAudio());
+    if (this.followAudio()) {
+      this.onAudioPosition(this.audioPosition); // jump to the audio's page right away
+    }
+  }
+
+  /** "The narrator has just started the next page." */
+  markNextPage(): void {
+    const pageCount = this.book()?.page_count ?? 0;
+    const next = this.page() + 1;
+    if (next > pageCount) {
+      return;
+    }
+    this.page.set(next); // turned by us, so the audio stays where it is
+    this.api.addMarker(this.bookId, next, this.audioPosition).subscribe({
+      next: (map) => {
+        this.applySyncMap(map);
+        this.markerFailed.set(false);
+      },
+      error: () => this.markerFailed.set(true),
+    });
+  }
+
+  private applySyncMap(map: SyncMap): void {
+    this.pageStarts.set(map.page_starts);
+    this.markerCount.set(map.markers.length);
   }
 
   onAudioFinished(): void {

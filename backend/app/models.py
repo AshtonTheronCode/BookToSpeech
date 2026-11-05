@@ -27,8 +27,9 @@ class Book(SQLModel, table=True):
     audio_position_seconds: float = 0.0
     last_opened_at: datetime | None = None
 
-    # Not a column - SQLAlchemy loads these from the audiotrack table
+    # Not columns - SQLAlchemy loads these from the audiotrack and syncmarker tables
     audio_tracks: list["AudioTrack"] = Relationship(back_populates="book")
+    sync_markers: list["SyncMarker"] = Relationship(back_populates="book")
 
 
 class AudioTrack(SQLModel, table=True):
@@ -41,6 +42,24 @@ class AudioTrack(SQLModel, table=True):
     duration_seconds: float | None = None
 
     book: Book | None = Relationship(back_populates="audio_tracks")
+
+
+class MarkerSource(str, Enum):
+    MANUAL = "manual"  # placed by the user
+    AUTO = "auto"  # made by Whisper alignment (Phase 8)
+
+
+class SyncMarker(SQLModel, table=True):
+    """One sync point: this page starts at this moment of the audio."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    book_id: int = Field(foreign_key="book.id", index=True)
+    page: int
+    # Seconds on the whole-book timeline
+    audio_seconds: float
+    source: MarkerSource = MarkerSource.MANUAL
+
+    book: Book | None = Relationship(back_populates="sync_markers")
 
 
 def total_duration(book: Book) -> float | None:
@@ -118,6 +137,21 @@ class BookDetail(BookRead):
         )
 
 
+class MarkerRead(SQLModel):
+    id: int
+    page: int
+    audio_seconds: float
+    source: MarkerSource
+
+
+class SyncMap(SQLModel):
+    """Everything the reader needs to keep the page and the audio together."""
+
+    markers: list[MarkerRead]
+    # page_starts[0] is when page 1 starts, [1] page 2, ... Empty when sync isn't possible.
+    page_starts: list[float]
+
+
 # --- Request bodies: sent by the client ---
 
 
@@ -129,3 +163,8 @@ class ProgressUpdate(SQLModel):
 
 class StatusUpdate(SQLModel):
     status: BookStatus
+
+
+class MarkerCreate(SQLModel):
+    page: int = Field(ge=1)
+    audio_seconds: float = Field(ge=0)

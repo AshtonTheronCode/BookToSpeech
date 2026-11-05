@@ -37,6 +37,49 @@
   opacity: 0.85;
 }
 
+.sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.follow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--bts-accent);
+  }
+}
+
+// The main sync action: peach with violet text (README readability note)
+.mark-button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--bts-accent);
+  color: var(--bts-bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.marker-count {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
 .status-button {
   padding: 8px 16px;
   border: 2px solid var(--bts-accent);

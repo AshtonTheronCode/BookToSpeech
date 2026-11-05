@@ -7,6 +7,24 @@
         <p class="author">{{ book.author }}</p>
       }
     </div>
+    @if (canSync()) {
+      <div class="sync">
+        <label class="follow">
+          <input type="checkbox" [checked]="followAudio()" (change)="toggleFollow()" />
+          Follow audio
+        </label>
+        <button
+          type="button"
+          class="mark-button"
+          (click)="markNextPage()"
+          [disabled]="page() >= (book.page_count ?? 0)"
+          title="Click when the narrator starts reading the next page"
+        >
+          Page {{ page() + 1 }} starts now
+        </button>
+        <span class="marker-count">{{ markerCount() }} {{ markerCount() === 1 ? 'marker' : 'markers' }}</span>
+      </div>
+    }
     <button type="button" class="status-button" (click)="toggleFinished()">
       {{ status() === 'finished' ? 'Mark as unfinished' : 'Mark as finished' }}
     </button>
@@ -14,6 +32,9 @@
 
   @if (saveFailed()) {
     <p class="warning" role="alert">Your progress isn't being saved. Is the server running?</p>
+  }
+  @if (markerFailed()) {
+    <p class="warning" role="alert">That marker wasn't saved. Is the server running?</p>
   }
 
   <main class="content">

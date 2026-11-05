@@ -39,6 +39,19 @@ export interface Progress {
   audio_position_seconds: number;
 }
 
+export interface MarkerRead {
+  id: number;
+  page: number;
+  audio_seconds: number;
+  source: 'manual' | 'auto';
+}
+
+/** Mirrors SyncMap: page_starts[0] is when page 1 starts. Empty when sync isn't possible. */
+export interface SyncMap {
+  markers: MarkerRead[];
+  page_starts: number[];
+}
+
 export interface NewBook {
   title: string;
   bookFile: File | null;
@@ -74,6 +87,14 @@ export class ApiService {
       body: JSON.stringify(progress),
       keepalive: true,
     });
+  }
+
+  getSync(id: number): Observable<SyncMap> {
+    return this.http.get<SyncMap>(`/api/books/${id}/sync`);
+  }
+
+  addMarker(id: number, page: number, audioSeconds: number): Observable<SyncMap> {
+    return this.http.post<SyncMap>(`/api/books/${id}/markers`, { page, audio_seconds: audioSeconds });
   }
 
   setStatus(id: number, status: BookStatus): Observable<BookRead> {

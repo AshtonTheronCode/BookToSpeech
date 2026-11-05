@@ -390,10 +390,10 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - **Ask yourself:** Should filtering happen in Angular or in the API? For a personal library, either works. Which is simpler?
 
 ### Phase 4: Reader and saved progress
-- [ ] Reader page with ngx-extended-pdf-viewer and an `<audio>` player
-- [ ] Play multiple audio files as one continuous timeline
-- [ ] Save `current_page` and `audio_position_seconds` every few seconds and on close
-- [ ] Auto-update status: `new` to `started` on first progress, `finished` at the end, plus the Mark as finished button
+- [x] Reader page with ngx-extended-pdf-viewer and an `<audio>` player
+- [x] Play multiple audio files as one continuous timeline
+- [x] Save `current_page` and `audio_position_seconds` every few seconds and on close
+- [x] Auto-update status: `new` to `started` on first progress, `finished` at the end, plus the Mark as finished button
 - **Learn:** Angular component lifecycle, audio events (`timeupdate`, `ended`), debouncing (not saving 60 times a minute)
 - **Ask yourself:** If the app crashes, how much progress am I willing to lose? That decides how often you save.
 
@@ -523,6 +523,14 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-11-05 | A book becomes `finished` automatically only when progress *arrives* at the last page or the last 2 seconds of audio | Otherwise "Mark as unfinished" on the last page would be undone by the next save |
 | 2026-11-05 | `last_opened_at` is stored as a timezone-aware UTC datetime | SQLModel refuses datetimes without a timezone |
 | 2026-11-05 | The reader page is lazy-loaded, and the PDF viewer's editing tools are hidden | The viewer is about 1 MB, so the shelf stays fast. Highlights come in Phase 9. |
+| 2026-11-05 | Sync maths lives only in `backend/app/services/sync_math.py`. The API sends a page map (`page_starts`) and Angular only looks pages up in it. | One place for the maths, tested with pytest. Checked to agree with Angular's lookup on 5,264 moments. |
+| 2026-11-05 | Fixed anchors: page 1 starts at 0:00, and the audio ends where the page after the last one would start. Pages between two anchors share the time equally. | With no markers, pages are spread evenly over the audio as a first rough guess (README) |
+| 2026-11-05 | The marker button says "Page X starts now": it marks the *next* page at the current audio time and turns to it | One click while reading along, and it works with Follow audio on or off |
+| 2026-11-05 | Newest marker wins: a marker on the same page is replaced, and older markers that contradict the new one are removed | Manual first: marking again is how you correct a mistake |
+| 2026-11-05 | Follow audio is on by default and remembered in the browser (`localStorage`) | A per-viewer setting, not book data |
+| 2026-11-05 | Feedback loop: the reader sets its own page first, so the viewer's report of that page is an echo and is ignored. Only a page the user turns moves the audio, and only while Follow audio is on. | Prevents audio -> page -> audio loops, and lets you peek at other pages with Follow audio off |
+| 2026-11-05 | `pytest` goes in `requirements-dev.txt` (which includes `requirements.txt`) | Test tools aren't part of the app, like npm's devDependencies |
+| 2026-11-05 | `SyncMarker.source` is `manual` or `auto` | Ready for Whisper's markers in Phase 8, and manual ones can be told apart |
 
 ---
 
@@ -593,7 +601,7 @@ Primary language: English.
 - [x] Phase 1 - Backend skeleton
 - [x] Phase 2 - Uploads and metadata
 - [x] Phase 3 - Bookshelf UI
-- [ ] Phase 4 - Reader and saved progress
+- [x] Phase 4 - Reader and saved progress
 - [ ] Phase 5 - Manual sync markers
 - [ ] Phase 6 - Book note
 - [ ] Phase 7 - Desktop app
