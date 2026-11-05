@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild } fro
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgxExtendedPdfViewerModule } from 'ngx-extended-pdf-viewer';
 
+import { NotePanelComponent } from '../note-panel/note-panel.component';
 import { ApiService, BookDetail, BookStatus, MarkerRead, Progress, SyncMap } from '../services/api.service';
 import { AudioPlayerComponent } from './audio-player/audio-player.component';
 import { pageAt, startOfPage } from './sync';
@@ -11,19 +12,21 @@ const SAVE_INTERVAL_MS = 5000; // at most 5 seconds lost on a crash
 const PAGE_SAVE_DELAY_MS = 1000; // flicking through pages saves once, after you stop
 const UNDO_VISIBLE_MS = 8000; // how long "Marker saved - Undo" stays on screen
 const FOLLOW_SETTING_KEY = 'bts.followAudio';
+const NOTE_OPEN_SETTING_KEY = 'bts.noteOpen';
 
 // localStorage can be blocked (private windows, strict settings), so never let it break the reader
-function readFollowSetting(): boolean {
+function readSetting(key: string, fallback: boolean): boolean {
   try {
-    return localStorage.getItem(FOLLOW_SETTING_KEY) !== 'false'; // on unless switched off
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === 'true';
   } catch {
-    return true;
+    return fallback;
   }
 }
 
-function writeFollowSetting(on: boolean): void {
+function writeSetting(key: string, on: boolean): void {
   try {
-    localStorage.setItem(FOLLOW_SETTING_KEY, String(on));
+    localStorage.setItem(key, String(on));
   } catch {
     // not remembered this time - nothing else breaks
   }
@@ -31,7 +34,7 @@ function writeFollowSetting(on: boolean): void {
 
 @Component({
   selector: 'app-reader',
-  imports: [NgxExtendedPdfViewerModule, RouterLink, AudioPlayerComponent],
+  imports: [NgxExtendedPdfViewerModule, RouterLink, AudioPlayerComponent, NotePanelComponent],
   templateUrl: './reader.component.html',
   styleUrl: './reader.component.scss',
   // Listen to keys on the whole window, like a global KeyDown handler
@@ -51,7 +54,8 @@ export class ReaderComponent implements OnInit, OnDestroy {
   pageStarts = signal<number[]>([]);
   markers = signal<MarkerRead[]>([]);
   markerFailed = signal(false);
-  followAudio = signal(readFollowSetting());
+  followAudio = signal(readSetting(FOLLOW_SETTING_KEY, true));
+  noteOpen = signal(readSetting(NOTE_OPEN_SETTING_KEY, false));
   showMarkers = signal(false);
   /** The marker just placed, offered for Undo for a few seconds */
   lastMarker = signal<MarkerRead | null>(null);
@@ -164,10 +168,15 @@ export class ReaderComponent implements OnInit, OnDestroy {
 
   toggleFollow(): void {
     this.followAudio.update((on) => !on);
-    writeFollowSetting(this.followAudio());
+    writeSetting(FOLLOW_SETTING_KEY, this.followAudio());
     if (this.followAudio()) {
       this.onAudioPosition(this.audioPosition); // jump to the audio's page right away
     }
+  }
+
+  toggleNote(): void {
+    this.noteOpen.update((open) => !open);
+    writeSetting(NOTE_OPEN_SETTING_KEY, this.noteOpen());
   }
 
   /** "The narrator has just started the next page." */

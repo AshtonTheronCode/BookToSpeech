@@ -15,9 +15,12 @@ from app.models import (
     Book,
     BookDetail,
     BookRead,
+    BookNote,
     BookStatus,
     MarkerCreate,
     MarkerRead,
+    NoteRead,
+    NoteUpdate,
     ProgressUpdate,
     StatusUpdate,
     SyncMap,
@@ -209,6 +212,28 @@ def clear_markers(book_id: int, session: SessionDep) -> SyncMap:
     session.commit()
     session.refresh(book)
     return build_sync_map(book)
+
+
+@router.get("/{book_id}/note")
+def get_note(book_id: int, session: SessionDep) -> NoteRead:
+    get_book_or_404(session, book_id)
+    note = session.get(BookNote, book_id)
+    if note is None:
+        return NoteRead(content="", updated_at=None)  # no note yet: start empty
+    return NoteRead(content=note.content, updated_at=note.updated_at)
+
+
+@router.put("/{book_id}/note")
+def save_note(book_id: int, update: NoteUpdate, session: SessionDep) -> NoteRead:
+    get_book_or_404(session, book_id)
+    # "Upsert": update the note if it exists, otherwise insert it
+    note = session.get(BookNote, book_id) or BookNote(book_id=book_id, updated_at=datetime.now(UTC))
+    note.content = update.content
+    note.updated_at = datetime.now(UTC)
+    session.add(note)
+    session.commit()
+    session.refresh(note)
+    return NoteRead(content=note.content, updated_at=note.updated_at)
 
 
 @router.put("/{book_id}/status")

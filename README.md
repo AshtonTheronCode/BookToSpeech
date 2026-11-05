@@ -534,6 +534,10 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-11-05 | The PDF shows one page at a time (`pageViewMode="single"`), with large < > arrows beside the page and the Left/Right arrow keys | Reads like a digital book. Instant turns suit Follow audio turning pages by itself. |
 | 2026-11-05 | Arrows and arrow keys only turn pages - they never create markers. The viewer's own arrow keys are switched off (`ignoreKeys`) so one key press can't turn two pages. | The first test showed the marker button being used to flip pages, which placed 19 wrong markers in 16 seconds |
 | 2026-11-05 | After each marker an "Undo" appears for 8 seconds. A Markers panel lists every marker with Remove, plus "Clear all" (with a confirmation). New endpoints: `DELETE /api/books/{id}/markers/{marker_id}` and `DELETE /api/books/{id}/markers`. | Design principle 5: the user can always correct. Undo removes the new marker only; markers it replaced aren't brought back. |
+| 2026-11-05 | `BookNote` uses `book_id` as its primary key (and foreign key). `GET /api/books/{id}/note` returns empty text before the first save; `PUT` creates or replaces it (an "upsert"). Notes are limited to 1,000,000 characters. | The database itself guarantees one note per book |
+| 2026-11-05 | The note autosaves 1 second after you stop typing, when the panel closes, when you leave the reader, and when the window closes. It never saves before the note has loaded. | No Save button to forget, and a failed load can't overwrite a real note with an empty one |
+| 2026-11-05 | Markdown is rendered with `marked` (MIT), with single line breaks kept (`breaks: true`). The HTML is shown through Angular's `[innerHTML]`, which strips anything dangerous like `<script>`. | marked converts but doesn't filter, so Angular's sanitizer is the safety net |
+| 2026-11-05 | The note opens in a right-side panel (360 px) from a "Note" button, with Edit and Preview. Open/closed is remembered in the browser. Below 800 px wide, the panel covers the page instead. | Read and write side by side, as the README layout describes |
 
 ---
 

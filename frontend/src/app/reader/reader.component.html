@@ -33,6 +33,15 @@
         </button>
       </div>
     }
+    <button
+      type="button"
+      class="markers-toggle"
+      [class.open]="noteOpen()"
+      [attr.aria-expanded]="noteOpen()"
+      (click)="toggleNote()"
+    >
+      Note
+    </button>
     <button type="button" class="status-button" (click)="toggleFinished()">
       {{ status() === 'finished' ? 'Mark as unfinished' : 'Mark as finished' }}
     </button>
@@ -84,59 +93,65 @@
     </section>
   }
 
-  <main class="content">
-    @if (book.pdf_url) {
-      <!-- Arrows only turn pages; they never create markers -->
-      <button
-        type="button"
-        class="page-arrow"
-        (click)="turnPage(-1)"
-        [disabled]="page() <= 1"
-        aria-label="Previous page"
-      >
-        &#8249;
-      </button>
-      <ngx-extended-pdf-viewer
-        class="viewer"
-        [src]="book.pdf_url"
-        [page]="page()"
-        (pageChange)="onPageChange($event)"
-        (pagesLoaded)="onPdfLoaded()"
-        pageViewMode="single"
-        [ignoreKeys]="['LEFT', 'RIGHT']"
-        height="100%"
-        backgroundColor="#502D55"
-        [showOpenFileButton]="false"
-        [showPrintButton]="false"
-        [showDownloadButton]="false"
-        [showPresentationModeButton]="false"
-        [showTextEditor]="false"
-        [showDrawEditor]="false"
-        [showStampEditor]="false"
-        [showHighlightEditor]="false"
-        [showSignatureEditor]="false"
-        [showCommentEditor]="false"
-      />
-      <button
-        type="button"
-        class="page-arrow"
-        (click)="turnPage(1)"
-        [disabled]="page() >= (book.page_count ?? 1)"
-        aria-label="Next page"
-      >
-        &#8250;
-      </button>
-    } @else {
-      <!-- Audio-only book: show the cover while listening -->
-      <div class="audio-only">
-        @if (book.cover_url) {
-          <img class="cover" [src]="book.cover_url" [alt]="'Cover of ' + book.title" />
-        } @else {
-          <div class="cover placeholder">{{ book.title }}</div>
-        }
-      </div>
+  <div class="body">
+    <main class="content">
+      @if (book.pdf_url) {
+        <!-- Arrows only turn pages; they never create markers -->
+        <button
+          type="button"
+          class="page-arrow"
+          (click)="turnPage(-1)"
+          [disabled]="page() <= 1"
+          aria-label="Previous page"
+        >
+          &#8249;
+        </button>
+        <ngx-extended-pdf-viewer
+          class="viewer"
+          [src]="book.pdf_url"
+          [page]="page()"
+          (pageChange)="onPageChange($event)"
+          (pagesLoaded)="onPdfLoaded()"
+          pageViewMode="single"
+          [ignoreKeys]="['LEFT', 'RIGHT']"
+          height="100%"
+          backgroundColor="#502D55"
+          [showOpenFileButton]="false"
+          [showPrintButton]="false"
+          [showDownloadButton]="false"
+          [showPresentationModeButton]="false"
+          [showTextEditor]="false"
+          [showDrawEditor]="false"
+          [showStampEditor]="false"
+          [showHighlightEditor]="false"
+          [showSignatureEditor]="false"
+          [showCommentEditor]="false"
+        />
+        <button
+          type="button"
+          class="page-arrow"
+          (click)="turnPage(1)"
+          [disabled]="page() >= (book.page_count ?? 1)"
+          aria-label="Next page"
+        >
+          &#8250;
+        </button>
+      } @else {
+        <!-- Audio-only book: show the cover while listening -->
+        <div class="audio-only">
+          @if (book.cover_url) {
+            <img class="cover" [src]="book.cover_url" [alt]="'Cover of ' + book.title" />
+          } @else {
+            <div class="cover placeholder">{{ book.title }}</div>
+          }
+        </div>
+      }
+    </main>
+
+    @if (noteOpen()) {
+      <app-note-panel class="note" [bookId]="book.id" />
     }
-  </main>
+  </div>
 
   @if (book.has_audio) {
     <app-audio-player

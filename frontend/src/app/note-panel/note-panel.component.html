@@ -1,0 +1,49 @@
+<div class="panel-head">
+  <h2>Note</h2>
+  <div class="modes" role="group" aria-label="Note view">
+    <button type="button" [class.active]="editing()" [disabled]="!loaded()" (click)="editing.set(true)">Edit</button>
+    <button type="button" [class.active]="!editing()" [disabled]="!loaded()" (click)="editing.set(false)">
+      Preview
+    </button>
+  </div>
+</div>
+
+@if (loadFailed()) {
+  <p class="message">The note couldn't be loaded. Is the server running? Close and reopen the note to try again.</p>
+} @else if (!loaded()) {
+  <p class="message">Loading the note...</p>
+} @else if (editing()) {
+  <textarea
+    class="editor"
+    aria-label="Book note"
+    [value]="content()"
+    (input)="onInput($event)"
+    placeholder="## Characters&#10;- Ilsa - captain of the ship, p.12&#10;&#10;## Cities&#10;- Varn - port city, p.40"
+  ></textarea>
+} @else if (content().trim()) {
+  <div class="preview" [innerHTML]="html()"></div>
+} @else {
+  <p class="message">Nothing here yet. Click Edit to start your note.</p>
+}
+
+@if (loaded()) {
+  <p class="save-state" role="status">
+    @switch (saveState()) {
+      @case ('saving') {
+        Saving...
+      }
+      @case ('unsaved') {
+        Not saved yet
+      }
+      @case ('failed') {
+        Not saved. Is the server running?
+        <button type="button" class="retry" (click)="save()">Try again</button>
+      }
+      @default {
+        @if (savedAt(); as at) {
+          Saved at {{ at | date: 'HH:mm' }}
+        }
+      }
+    }
+  </p>
+}

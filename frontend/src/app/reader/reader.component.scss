@@ -178,11 +178,34 @@
   cursor: pointer;
 }
 
+// The book on the left, the note panel (when open) on the right
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0; // allows the viewer to shrink instead of pushing the player off-screen
+}
+
+.note {
+  flex: 0 0 360px;
+}
+
+// Narrow window: the note covers the page instead of squeezing it
+@media (max-width: 800px) {
+  .note {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 5;
+    width: min(360px, 100%);
+    box-shadow: -6px 0 18px rgb(0 0 0 / 0.35);
+  }
+}
+
 // Arrow | single page | arrow
 .content {
   display: flex;
   flex: 1;
-  min-height: 0; // allows the viewer to shrink instead of pushing the player off-screen
+  min-width: 0;
 }
 
 .viewer {

@@ -62,6 +62,14 @@ class SyncMarker(SQLModel, table=True):
     book: Book | None = Relationship(back_populates="sync_markers")
 
 
+class BookNote(SQLModel, table=True):
+    """One running note per book. book_id is the primary key, so a book can't have two."""
+
+    book_id: int = Field(foreign_key="book.id", primary_key=True)
+    content: str = ""  # Markdown text
+    updated_at: datetime
+
+
 def total_duration(book: Book) -> float | None:
     """Whole-book audio length, or None if there is no audio or any track's duration is unknown."""
     durations = [track.duration_seconds for track in book.audio_tracks]
@@ -152,6 +160,11 @@ class SyncMap(SQLModel):
     page_starts: list[float]
 
 
+class NoteRead(SQLModel):
+    content: str
+    updated_at: datetime | None  # None until the first save
+
+
 # --- Request bodies: sent by the client ---
 
 
@@ -168,3 +181,8 @@ class StatusUpdate(SQLModel):
 class MarkerCreate(SQLModel):
     page: int = Field(ge=1)
     audio_seconds: float = Field(ge=0)
+
+
+class NoteUpdate(SQLModel):
+    # A generous limit (about a 300-page novel) so a runaway paste can't fill the disk
+    content: str = Field(max_length=1_000_000)

@@ -52,6 +52,12 @@ export interface SyncMap {
   page_starts: number[];
 }
 
+export interface NoteRead {
+  content: string;
+  /** null until the note is saved for the first time */
+  updated_at: string | null;
+}
+
 export interface NewBook {
   title: string;
   bookFile: File | null;
@@ -103,6 +109,24 @@ export class ApiService {
 
   clearMarkers(id: number): Observable<SyncMap> {
     return this.http.delete<SyncMap>(`/api/books/${id}/markers`);
+  }
+
+  getNote(id: number): Observable<NoteRead> {
+    return this.http.get<NoteRead>(`/api/books/${id}/note`);
+  }
+
+  saveNote(id: number, content: string): Observable<NoteRead> {
+    return this.http.put<NoteRead>(`/api/books/${id}/note`, { content });
+  }
+
+  /** Last-chance save while the window closes (keepalive bodies are limited to 64 KB). */
+  saveNoteOnExit(id: number, content: string): void {
+    fetch(`/api/books/${id}/note`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+      keepalive: true,
+    });
   }
 
   setStatus(id: number, status: BookStatus): Observable<BookRead> {
