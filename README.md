@@ -376,7 +376,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - [x] Read title, author, duration and cover with mutagen. Read page count and first-page image with pypdfium2.
 - **Learn:** file uploads, `pathlib`, working with binary files
 - **Ask yourself:** What if two books have a file called `chapter1.mp3`? What if an upload fails halfway? Should the book be half-created?
-- **Known issue:** Swagger (`/docs`) can't show file pickers for a *list* of files under OpenAPI 3.1, so `audio_files` appears as text boxes. Single files (`book_file`, `cover`) work there. To upload several audio files, use `curl.exe` from the folder with the files:
+- **Known issue:** Swagger (`/docs`) can't show file pickers for a *list* of files under OpenAPI 3.1, so `audio_files` appears as text boxes. Single files (`book_file`, `cover`) work there. Since Phase 3, use the bookshelf's **Add a book** dialog instead. To upload several audio files from the terminal, use `curl.exe` from the folder with the files:
   ```powershell
   $audio = Get-ChildItem *.mp3 | ForEach-Object { "-F"; "audio_files=@$($_.Name)" }
   curl.exe -F "title=Book Title" @audio http://127.0.0.1:8000/api/books
@@ -506,6 +506,13 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-10-15 | `Book` is mapped to `BookRead` by an explicit `BookRead.from_book()` method, not computed fields | Every field is visible in one place and easy to debug |
 | 2026-10-15 | `total_duration_seconds` is null if any track's duration is unknown (and for books without audio) | A partial total would make progress and "time left" quietly wrong |
 | 2026-10-15 | `GET /api/books` loads tracks with `selectinload` | One extra query for all books instead of one per book (the N+1 problem) |
+| 2026-11-05 | During development, `ng serve` forwards `/api` to FastAPI with a dev proxy (`proxy.conf.json`), and Angular uses relative URLs | No CORS setup needed, `cover_url` works as-is, and the same URLs work in Phase 7 when FastAPI serves Angular |
+| 2026-11-05 | The ALL / NEW / STARTED / FINISHED tabs filter in Angular, not in the API | One request loads the shelf, and switching tabs is instant |
+| 2026-11-05 | The upload form is a modal using the browser's built-in `<dialog>` | No library needed: the browser handles the backdrop, Esc and keyboard focus |
+| 2026-11-05 | Component state uses signals (`signal`, `computed`). HttpClient results are stored in signals. | Reads like normal properties and updates the page automatically, with little RxJS to learn |
+| 2026-11-05 | The upload dialog shows a progress bar, and Esc can't close it mid-upload | Big audiobooks take a while, so the user can see something is happening |
+| 2026-11-05 | After an upload, the shelf reloads the list from the API | The sort order lives in one place (the API) |
+| 2026-11-05 | Books without a cover show a placeholder with the title; the UI uses system fonts | Every book is recognisable, and nothing is downloaded, so the app works offline |
 
 ---
 

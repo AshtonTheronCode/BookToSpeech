@@ -1,0 +1,140 @@
+:host {
+  display: block;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tab {
+  padding: 8px 16px;
+  border: 2px solid var(--bts-accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bts-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  // Peach button: violet text, because cream on peach is too faint (README)
+  &.active {
+    background: var(--bts-accent);
+    color: var(--bts-bg);
+  }
+}
+
+.count {
+  margin-left: 4px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+// CSS Grid: as many columns of at least 150px as fit; each row is a shelf
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 28px 24px;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--bts-card);
+}
+
+.book {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0; // lets long titles wrap instead of widening the column
+}
+
+.cover {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--bts-bg);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35);
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  border: 2px solid var(--bts-accent);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.add-box {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.silhouette {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed var(--bts-accent);
+  background: transparent;
+  box-shadow: none;
+  color: var(--bts-accent);
+  font-size: 3rem;
+
+  .add-box:hover &,
+  .add-box:focus-visible & {
+    background: rgb(246 219 192 / 0.15);
+  }
+}
+
+.empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  opacity: 0.85;
+}
+
+.error {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--bts-accent);
+  color: var(--bts-bg);
+  font-weight: 600;
+}

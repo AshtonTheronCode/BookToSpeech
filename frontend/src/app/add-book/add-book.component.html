@@ -1,0 +1,49 @@
+<dialog #dialog class="add-dialog" aria-labelledby="add-book-heading" (cancel)="onCancel($event)">
+  <form
+    #form
+    class="form"
+    (submit)="$event.preventDefault(); upload(title.value, bookFile.files, audioFiles.files, cover.files)"
+  >
+    <h2 id="add-book-heading">Add a book</h2>
+
+    <label>
+      Title <span class="hint">(optional - otherwise read from the files)</span>
+      <input #title type="text" name="title" autocomplete="off" />
+    </label>
+
+    <label>
+      Book file <span class="hint">(PDF)</span>
+      <input #bookFile type="file" name="book_file" accept=".pdf" />
+    </label>
+
+    <label>
+      Audio files <span class="hint">(select every part - they are sorted for you)</span>
+      <input #audioFiles type="file" name="audio_files" accept=".mp3,.m4a,.m4b,.aac,.ogg,.wav,.flac" multiple />
+    </label>
+
+    <label>
+      Cover <span class="hint">(optional - otherwise taken from the audio or the PDF)</span>
+      <input #cover type="file" name="cover" accept=".jpg,.jpeg,.png" />
+    </label>
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    @if (uploading()) {
+      <progress max="100" [value]="progress()"></progress>
+      <p class="hint">
+        @if (progress() < 100) {
+          Uploading... {{ progress() }}%
+        } @else {
+          Reading the files...
+        }
+      </p>
+    }
+
+    <div class="actions">
+      <button type="button" class="secondary" (click)="close()" [disabled]="uploading()">Cancel</button>
+      <button type="submit" class="primary" [disabled]="uploading()">Add to shelf</button>
+    </div>
+  </form>
+</dialog>

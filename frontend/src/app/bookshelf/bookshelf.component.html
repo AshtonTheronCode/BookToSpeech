@@ -1,0 +1,51 @@
+<header class="top-bar">
+  <h1>BookToSpeech</h1>
+  <nav class="tabs" aria-label="Filter books">
+    @for (t of tabs; track t.value) {
+      <button
+        type="button"
+        class="tab"
+        [class.active]="tab() === t.value"
+        [attr.aria-pressed]="tab() === t.value"
+        (click)="tab.set(t.value)"
+      >
+        {{ t.label }} <span class="count">{{ countFor(t.value) }}</span>
+      </button>
+    }
+  </nav>
+</header>
+
+@if (loadError(); as error) {
+  <p class="error" role="alert">{{ error }}</p>
+}
+
+<main class="shelf">
+  @for (book of visibleBooks(); track book.id) {
+    <article class="book" [title]="book.title">
+      @if (book.cover_url) {
+        <img class="cover" [src]="book.cover_url" [alt]="'Cover of ' + book.title" loading="lazy" />
+      } @else {
+        <div class="cover placeholder"><span>{{ book.title }}</span></div>
+      }
+      <h2 class="title">{{ book.title }}</h2>
+      @if (book.author) {
+        <p class="meta">{{ book.author }}</p>
+      }
+      @if (formatDuration(book.total_duration_seconds); as duration) {
+        <p class="meta">{{ duration }}</p>
+      }
+    </article>
+  } @empty {
+    @if (tab() !== 'all') {
+      <p class="empty">No {{ tab() }} books yet.</p>
+    }
+  }
+
+  <!-- The "add box": an empty book silhouette at the end of the shelf -->
+  <button type="button" class="book add-box" (click)="addBook.open()">
+    <span class="cover silhouette" aria-hidden="true">+</span>
+    <span class="title">Add a book</span>
+  </button>
+</main>
+
+<app-add-book #addBook (added)="onBookAdded()" />

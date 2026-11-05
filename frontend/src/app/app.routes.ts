@@ -1,3 +1,5 @@
 import { Routes } from '@angular/router';
 
-export const routes: Routes = [];
+import { BookshelfComponent } from './bookshelf/bookshelf.component';
+
+export const routes: Routes = [{ path: '', component: BookshelfComponent }];
