@@ -22,8 +22,26 @@ def enable_foreign_keys(dbapi_connection: Any, _connection_record: Any) -> None:
     dbapi_connection.execute("PRAGMA foreign_keys = ON")
 
 
+# Columns added to existing tables after the first release: (table, column, SQL type).
+# Append to this list - never edit or remove an entry, older databases still need it.
+ADDED_COLUMNS = [
+    ("book", "narrator", "VARCHAR"),  # Phase 9
+]
+
+
 def create_db_and_tables() -> None:
-    SQLModel.metadata.create_all(engine)
+    SQLModel.metadata.create_all(engine)  # creates missing tables only
+    add_missing_columns()
+
+
+def add_missing_columns() -> None:
+    """A small hand-written migration: create_all() never adds a column to a table that
+    already exists, so add any that are missing (what Alembic or EF migrations automate)."""
+    with engine.begin() as connection:  # begin() commits at the end of the block
+        for table, column, sql_type in ADDED_COLUMNS:
+            existing = {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")}
+            if column not in existing:
+                connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
 
 
 def get_session() -> Iterator[Session]:

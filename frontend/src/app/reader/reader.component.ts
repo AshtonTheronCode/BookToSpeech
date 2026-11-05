@@ -1,17 +1,20 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { NgxExtendedPdfViewerModule } from 'ngx-extended-pdf-viewer';
+import { type EditorAnnotation, NgxExtendedPdfViewerModule, NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
 
+import { EditBookComponent } from '../edit-book/edit-book.component';
 import { NotePanelComponent } from '../note-panel/note-panel.component';
 import {
   AlignmentStatus,
   ApiService,
   BookDetail,
+  BookRead,
   BookStatus,
+  HighlightData,
   MarkerRead,
   Progress,
   SyncMap,
+  errorMessage,
 } from '../services/api.service';
 import { AudioPlayerComponent } from './audio-player/audio-player.component';
 import { pageAt, startOfPage } from './sync';
@@ -21,6 +24,8 @@ const SAVE_INTERVAL_MS = 5000; // at most 5 seconds lost on a crash
 const PAGE_SAVE_DELAY_MS = 1000; // flicking through pages saves once, after you stop
 const UNDO_VISIBLE_MS = 8000; // how long "Marker saved - Undo" stays on screen
 const AUTO_SYNC_POLL_MS = 2000; // how often to ask the server how far Whisper is
+const HIGHLIGHT_SAVE_DELAY_MS = 1000; // save highlights a second after the last change
+const HIGHLIGHT = 9; // pdf.js's annotation type number for a highlight
 const FOLLOW_SETTING_KEY = 'bts.followAudio';
 const NOTE_OPEN_SETTING_KEY = 'bts.noteOpen';
 
@@ -44,7 +49,7 @@ function writeSetting(key: string, on: boolean): void {
 
 @Component({
   selector: 'app-reader',
-  imports: [NgxExtendedPdfViewerModule, RouterLink, AudioPlayerComponent, NotePanelComponent],
+  imports: [NgxExtendedPdfViewerModule, RouterLink, AudioPlayerComponent, NotePanelComponent, EditBookComponent],
   templateUrl: './reader.component.html',
   styleUrl: './reader.component.scss',
   // Listen to keys on the whole window, like a global KeyDown handler
@@ -77,6 +82,21 @@ export class ReaderComponent implements OnInit, OnDestroy {
   autoSyncRunning = computed(() => this.autoSync()?.state === 'running');
   autoSyncPercent = computed(() => Math.round((this.autoSync()?.progress ?? 0) * 100));
 
+  // Highlights (Phase 9). The viewer can only show a page's highlights once that page has been
+  // drawn, and single-page view only draws the pages you visit. So we keep the saved list, restore
+  // each page's highlights when it's drawn, and when saving, combine the viewer's highlights (pages
+  // restored this session) with the saved ones for every page we haven't opened - otherwise those
+  // would be silently deleted.
+  highlightSaveFailed = signal(false);
+  private pdfService = inject(NgxExtendedPdfViewerService);
+  private savedHighlights: HighlightData[] = [];
+  private highlightsLoaded = false;
+  private renderedPages = new Set<number>();
+  private restoredPages = new Set<number>();
+  private pendingHighlights: HighlightData[] | null = null;
+  private lastSentHighlights = '';
+  private highlightTimer?: ReturnType<typeof setTimeout>;
+
   readonly formatTime = formatTime;
   private player = viewChild(AudioPlayerComponent);
   private undoTimer?: ReturnType<typeof setTimeout>;
@@ -94,6 +114,9 @@ export class ReaderComponent implements OnInit, OnDestroy {
     if (this.book()) {
       this.api.saveProgressOnExit(this.bookId, this.currentProgress());
     }
+    if (this.pendingHighlights) {
+      this.api.saveHighlightsOnExit(this.bookId, this.pendingHighlights);
+    }
   };
 
   ngOnInit(): void {
@@ -104,6 +127,14 @@ export class ReaderComponent implements OnInit, OnDestroy {
         this.audioPosition = book.audio_position_seconds;
         this.lastSaved = this.currentProgress();
         this.book.set(book);
+        if (book.has_book) {
+          this.api.getHighlights(this.bookId).subscribe((highlights) => {
+            this.savedHighlights = highlights;
+            this.lastSentHighlights = JSON.stringify(highlights);
+            this.highlightsLoaded = true;
+            this.renderedPages.forEach((page) => this.restoreHighlights(page)); // pages drawn while loading
+          });
+        }
         if (book.has_book && book.has_audio) {
           this.api.getSync(this.bookId).subscribe((map) => this.applySyncMap(map));
           // Whisper may still be working on this book from before
@@ -121,8 +152,67 @@ export class ReaderComponent implements OnInit, OnDestroy {
     clearTimeout(this.pageSaveTimer);
     clearTimeout(this.undoTimer);
     clearInterval(this.autoSyncTimer); // Whisper keeps working on the server; we just stop asking
+    clearTimeout(this.highlightTimer);
     window.removeEventListener('pagehide', this.onWindowClosing);
     this.save(); // leaving the reader, e.g. "Back to shelf"
+    this.sendHighlights(); // a highlight changed in the last second
+  }
+
+  /** A page's highlight layer is ready: put that page's saved highlights back (once). */
+  onEditorLayerRendered(event: { pageNumber: number }): void {
+    this.renderedPages.add(event.pageNumber);
+    this.restoreHighlights(event.pageNumber);
+  }
+
+  /** Any highlight was added, recoloured, moved or removed. */
+  onAnnotationChanged(): void {
+    if (!this.highlightsLoaded) {
+      return; // never save before loading: that would wipe the saved highlights
+    }
+    // Collect now (while the viewer surely exists), send a second later
+    this.pendingHighlights = this.collectHighlights();
+    clearTimeout(this.highlightTimer);
+    this.highlightTimer = setTimeout(() => this.sendHighlights(), HIGHLIGHT_SAVE_DELAY_MS);
+  }
+
+  private restoreHighlights(page: number): void {
+    if (!this.highlightsLoaded || this.restoredPages.has(page)) {
+      return;
+    }
+    this.restoredPages.add(page);
+    const forPage = this.savedHighlights.filter((highlight) => highlight.pageIndex === page - 1);
+    if (forPage.length > 0) {
+      void this.pdfService.addEditorAnnotation(forPage as unknown as EditorAnnotation[]);
+    }
+  }
+
+  private collectHighlights(): HighlightData[] {
+    const inViewer = (this.pdfService.getSerializedAnnotations() ?? [])
+      .filter((annotation) => annotation.annotationType === HIGHLIGHT)
+      .map(({ id: _temporaryId, ...highlight }) => highlight as unknown as HighlightData);
+    // Pages not opened this session were never restored into the viewer: keep their saved highlights
+    const notOpened = this.savedHighlights.filter((highlight) => !this.restoredPages.has(highlight.pageIndex + 1));
+    return [...notOpened, ...inViewer];
+  }
+
+  private sendHighlights(): void {
+    const highlights = this.pendingHighlights;
+    this.pendingHighlights = null;
+    const json = JSON.stringify(highlights);
+    if (!highlights || json === this.lastSentHighlights) {
+      return; // nothing new - e.g. the "added" events fired while restoring
+    }
+    this.api.saveHighlights(this.bookId, highlights).subscribe({
+      next: () => {
+        this.savedHighlights = highlights;
+        this.lastSentHighlights = json;
+        this.highlightSaveFailed.set(false);
+      },
+      error: () => {
+        this.pendingHighlights = highlights; // retried with the next change or when leaving
+        this.highlightSaveFailed.set(true);
+      },
+    });
   }
 
   onPdfLoaded(): void {
@@ -143,9 +233,14 @@ export class ReaderComponent implements OnInit, OnDestroy {
 
   /** The arrow buttons and arrow keys. They only turn pages - they never create markers. */
   turnPage(step: number): void {
+    this.goToPage(this.page() + step);
+  }
+
+  /** Arrows, keys and page links in the note. Counts as the user turning the page. */
+  goToPage(target: number): void {
     const pageCount = this.book()?.page_count ?? 1;
-    const page = Math.min(Math.max(1, this.page() + step), pageCount);
-    if (page !== this.page()) {
+    const page = Math.min(Math.max(1, target), pageCount);
+    if (this.book()?.pdf_url && page !== this.page()) {
       this.userTurnedTo(page);
     }
   }
@@ -192,6 +287,11 @@ export class ReaderComponent implements OnInit, OnDestroy {
     if (this.followAudio()) {
       this.onAudioPosition(this.audioPosition); // jump to the audio's page right away
     }
+  }
+
+  /** Title, author or narrator were changed: keep the tracks and PDF, take the new fields. */
+  onBookEdited(saved: BookRead): void {
+    this.book.update((book) => (book ? { ...book, ...saved } : book));
   }
 
   toggleNote(): void {
@@ -247,8 +347,7 @@ export class ReaderComponent implements OnInit, OnDestroy {
     this.api.startAlignment(this.bookId).subscribe({
       next: (status) => this.applyAutoSync(status),
       // 409: Whisper is busy with another book; 400: this book can't be synced
-      error: (err: HttpErrorResponse) =>
-        this.autoSyncError.set(typeof err.error?.detail === 'string' ? err.error.detail : 'Auto-sync could not start.'),
+      error: (err) => this.autoSyncError.set(errorMessage(err, 'Auto-sync could not start.')),
     });
   }
 

@@ -34,6 +34,7 @@ exe = EXE(
     exclude_binaries=True,  # "onedir": DLLs and data go next to the .exe, not inside it
     name="BookToSpeech",
     console=False,  # a window app: no black console window
+    icon="desktop/icon.ico",  # drawn by desktop/make_icon.py; also used for the window
     upx=False,
 )
 

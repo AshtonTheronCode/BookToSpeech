@@ -3,8 +3,13 @@
     <a routerLink="/" class="back">Back to shelf</a>
     <div class="heading">
       <h1>{{ book.title }}</h1>
-      @if (book.author) {
-        <p class="author">{{ book.author }}</p>
+      @if (book.author || book.narrator) {
+        <p class="author">
+          {{ book.author }}
+          @if (book.narrator) {
+            <span class="narrator">{{ book.author ? ' - ' : '' }}read by {{ book.narrator }}</span>
+          }
+        </p>
       }
     </div>
     @if (canSync()) {
@@ -45,6 +50,7 @@
     >
       Note
     </button>
+    <button type="button" class="markers-toggle" (click)="editBook.open()">Edit</button>
     <button type="button" class="status-button" (click)="toggleFinished()">
       {{ status() === 'finished' ? 'Mark as unfinished' : 'Mark as finished' }}
     </button>
@@ -52,6 +58,9 @@
 
   @if (saveFailed()) {
     <p class="warning" role="alert">Your progress isn't being saved. Is the server running?</p>
+  }
+  @if (highlightSaveFailed()) {
+    <p class="warning" role="alert">Your highlights aren't being saved. Is the server running?</p>
   }
   @if (markerFailed()) {
     <p class="warning" role="alert">That marker wasn't saved. Is the server running?</p>
@@ -140,6 +149,8 @@
           [page]="page()"
           (pageChange)="onPageChange($event)"
           (pagesLoaded)="onPdfLoaded()"
+        (annotationEditorLayerRendered)="onEditorLayerRendered($event)"
+        (annotationEditorEvent)="onAnnotationChanged()"
           pageViewMode="single"
           [ignoreKeys]="['LEFT', 'RIGHT']"
           height="100%"
@@ -151,7 +162,8 @@
           [showTextEditor]="false"
           [showDrawEditor]="false"
           [showStampEditor]="false"
-          [showHighlightEditor]="false"
+          [showHighlightEditor]="true"
+        [textLayer]="true"
           [showSignatureEditor]="false"
           [showCommentEditor]="false"
         />
@@ -177,9 +189,11 @@
     </main>
 
     @if (noteOpen()) {
-      <app-note-panel class="note" [bookId]="book.id" />
+      <app-note-panel class="note" [bookId]="book.id" (openPage)="goToPage($event)" />
     }
   </div>
+
+  <app-edit-book #editBook [book]="book" (saved)="onBookEdited($event)" />
 
   @if (book.has_audio) {
     <app-audio-player

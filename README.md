@@ -427,9 +427,9 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - **Note:** add `pywebview>=6` to `requirements.txt`, not plain `pywebview`, otherwise pip can silently install an old 3.x version.
 
 ### Phase 8: Automatic alignment (Whisper)
-- [ ] Background job: transcribe the audio with faster-whisper, using a progress indicator
-- [ ] Match transcript words to PDF page text with rapidfuzz, and save auto markers
-- [ ] Let manual markers override auto ones
+- [x] Background job: transcribe the audio with faster-whisper, using a progress indicator
+- [x] Match transcript words to PDF page text with rapidfuzz, and save auto markers
+- [x] Let manual markers override auto ones
 - **Learn:** background tasks, caching expensive results, fuzzy matching
 - **Ask yourself:** Which Whisper model size gives "good enough" accuracy on my laptop in a reasonable time?
 
@@ -438,8 +438,13 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - [ ] EPUB support
 - [ ] Note sections for characters and cities, with page links
 - [ ] Idea: upload a book as one zip file
-- [ ] Idea: import the saved position from Smart AudioBook Player (`.sabp.xml`)
+- [x] ~~Idea: import the saved position from Smart AudioBook Player (`.sabp.xml`)~~ - covered: the idea was saving positions, which the app does itself since Phase 4
 - [ ] Idea: narrator field
+- [ ] Edit a book's title, author and narrator
+- [ ] Delete a book (with its markers, note, highlights and library folder)
+- [ ] Reading progress shown on the shelf
+- [ ] App icon for the .exe, the window and the browser tab
+- [x] Replace mutagen (GPL-2.0) with tinytag (MIT), so the whole app can be MIT-licensed
 - [ ] Make the repo public
 
 ---
@@ -564,6 +569,20 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-11-05 | Re-running replaces all auto markers. Manual markers are never touched, and auto markers that contradict a manual one are dropped. | Design principle 5: automatic suggests, manual corrects |
 | 2026-11-05 | faster-whisper is imported only inside the background job | It's a heavy import, and most app starts never use it |
 | 2026-11-05 | The `.spec` bundles faster-whisper's voice-detection model and ctranslate2's DLLs (no PyInstaller hooks exist for them). The app folder grew from 79 MB to 302 MB. | Tested: auto-sync works inside the packaged .exe |
+| 2026-11-05 | Dropped the Smart AudioBook Player import idea | The idea was saving positions in a file; the app saves positions itself since Phase 4 |
+| 2026-11-05 | mutagen (GPL-2.0) replaced by **tinytag** (MIT) for tags and embedded covers; durations come from **PyAV** by adding up packet lengths without decoding | MIT for the whole app. tinytag's durations were about 3.3 s too long per VBR MP3 (about 35 s drift over 10 parts); PyAV is exact to 5 ms and takes about 0.35 s per hour of audio |
+| 2026-11-05 | New `narrator` field, read from the "composer" tag (where audiobook tools usually put it) and editable | Audiobooks often have a narrator but the tags rarely say so clearly |
+| 2026-11-05 | New columns on existing tables are added by a small hand-written migration (`ADDED_COLUMNS` in `database.py`, append-only, runs on every start and does nothing when up to date) | `create_all()` never adds columns; deleting the database is no longer an option now it holds real data |
+| 2026-11-05 | `PATCH /api/books/{id}` changes only the fields sent; an empty author or narrator clears it; the title can't be empty; the folder keeps its name | PATCH means "change these fields", and the folder name rule from Phase 2 stays |
+| 2026-11-05 | `DELETE /api/books/{id}` (204) removes the book's rows and then its library folder; refused (409) while auto-sync runs on it. Child rows are deleted and flushed before the book. | Files last, so a failed delete leaves a complete book. The flush is needed because the note and highlights have no relationship on `Book`, so SQLAlchemy didn't know to delete them first (the foreign keys caught it). |
+| 2026-11-05 | The shelf shows a thin progress bar: by audio position when the book has audio, otherwise by page; full when finished, hidden when new | The audio position is the more precise measure |
+| 2026-11-05 | In notes, `p.12`, `p. 12` and `page 12` become page links (a marked extension); clicking one turns the reader to that page (and moves the audio when Follow audio is on). An empty note offers a "Characters & Cities" outline. | The README's "note sections for characters and cities, with page links" |
+| 2026-11-05 | Highlights use the viewer's own highlight tool (several colours). Each is stored in a `Highlight` table exactly as the viewer serializes it, plus `page` and `color` columns. `PUT` replaces a book's whole set. | The PDF file is never changed (Design principle 3) |
+| 2026-11-05 | Highlights are restored per page when that page's editor layer is ready; a save combines the viewer's highlights with the saved ones for every page not opened this session; nothing is saved before the saved set has loaded | The viewer can only hold highlights for pages it has drawn, so saving "everything in the viewer" would silently delete highlights on unopened pages |
+| 2026-11-05 | Zip upload (`book_zip`): files are read straight out of the archive. One PDF at most, all audio in natural order (folders included), cover = an image named cover/front/folder, else the first image; Mac junk and other files ignored; limits 2,000 files and 20 GB. Either a zip or separate files, not both. The zip's name is a title fallback, before the first audio file's name. | Same all-or-nothing pipeline as separate files; "The Hobbit.zip" says more than "Part01.mp3" |
+| 2026-11-05 | The supported format lists live in `config.py` | Both the upload endpoint and the zip reader need them |
+| 2026-11-05 | The app icon (a book in the palette) is drawn by `backend/desktop/make_icon.py` with Pillow, and used for the `.exe` and the browser tab | Reproducible: change a colour and run it again |
+| 2026-11-05 | MIT licence (`LICENSE`); every library checked (table in "Licences and copyright"); PyAV's FFmpeg is the LGPL build; git history checked for private files | Ready to make the repository public |
 
 ---
 
@@ -638,14 +657,40 @@ Primary language: English.
 - [x] Phase 5 - Manual sync markers
 - [x] Phase 6 - Book note
 - [x] Phase 7 - Desktop app
-- [ ] Phase 8 - Automatic alignment (Whisper)
+- [x] Phase 8 - Automatic alignment (Whisper)
 - [ ] Phase 9 - Highlights, EPUB, character and city notes
 
 ---
 
 ## Licences and copyright
 
-- Before making the repo public, choose a licence. MIT is the common simple choice for personal projects. Also check that every library you use allows it.
-- This project uses pypdfium2 instead of PyMuPDF partly for licensing: PyMuPDF is AGPL, which would require your whole project to use a compatible open licence if you publish it.
-- Whisper is open source under the MIT licence.
+BookToSpeech is released under the **MIT licence** - see [LICENSE](LICENSE).
+
+Every library it uses allows that. Checked in Phase 9:
+
+| Library | Used for | Licence |
+|---|---|---|
+| FastAPI, SQLModel, SQLAlchemy | API and database | MIT |
+| Uvicorn | web server | BSD-3-Clause |
+| python-multipart, tokenizers, huggingface-hub | uploads; Whisper's tokenizer and model download | Apache-2.0 |
+| **tinytag** | audio tags and embedded covers | MIT |
+| PyAV (bundles FFmpeg) | exact audio durations, Whisper's decoder | BSD-3-Clause; its FFmpeg is the **LGPL** build (separate DLLs) |
+| pypdfium2 (PDFium) | PDF pages, text and cover rendering | BSD-3-Clause / Apache-2.0 |
+| Pillow | saving rendered covers, the app icon | MIT-CMU |
+| faster-whisper, CTranslate2, onnxruntime | speech recognition | MIT |
+| Whisper `base` model (downloaded on first use, not bundled) | speech recognition | MIT |
+| rapidfuzz | fuzzy matching | MIT |
+| pywebview, pythonnet | desktop window | BSD-3-Clause, MIT |
+| PyInstaller (build tool only) | packaging | GPL-2.0 **with an exception** that lets you distribute the apps it builds under any licence |
+| Angular, marked | frontend, Markdown | MIT |
+| ngx-extended-pdf-viewer (PDF.js), RxJS | PDF viewer, Angular internals | Apache-2.0 |
+
+- **mutagen was replaced by tinytag in Phase 9.** mutagen is GPL-2.0, which would have put the packaged `.exe` under the GPL. tinytag's durations were 3 s off per file on VBR MP3s, so durations come from PyAV instead (exact).
+- pypdfium2 was chosen over PyMuPDF for the same reason: PyMuPDF is AGPL.
 - Only use DRM-free books and audio that you own. Never upload them to GitHub.
+
+### Going public checklist
+- [x] Licence chosen (MIT) and every library checked
+- [x] Git history checked: no books, audio, PDFs, databases or secrets were ever committed (`.gitignore` since commit 1)
+- [ ] Make the repository public on GitHub: **Settings > General > Danger Zone > Change visibility**, or `gh repo edit --visibility public --accept-visibility-change-consequences`
+- [ ] Optional: add screenshots to this README and a GitHub release with the zipped `BookToSpeech` folder

@@ -1,6 +1,7 @@
 """Database tables. Book and AudioTrack for now - the others come in later phases."""
 from datetime import datetime
 from enum import Enum
+from typing import Any
 
 from sqlmodel import Field, Relationship, SQLModel
 
@@ -17,6 +18,7 @@ class Book(SQLModel, table=True):
     # Folder inside LIBRARY_DIR, set once at upload and never renamed
     folder_name: str = Field(unique=True)
     author: str | None = None
+    narrator: str | None = None  # added in Phase 9 (see ADDED_COLUMNS in database.py)
     # Paths are relative to LIBRARY_DIR, e.g. "The Hobbit/book.pdf"
     cover_path: str | None = None
     book_file_path: str | None = None
@@ -70,6 +72,17 @@ class BookNote(SQLModel, table=True):
     updated_at: datetime
 
 
+class Highlight(SQLModel, table=True):
+    """One highlight from the PDF viewer. `data` is the viewer's own serialized annotation (JSON),
+    stored unchanged so it can be handed back exactly; page and color are copied out as columns."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    book_id: int = Field(foreign_key="book.id", index=True)
+    page: int
+    color: str  # e.g. "#fff98b"
+    data: str  # JSON text
+
+
 def total_duration(book: Book) -> float | None:
     """Whole-book audio length, or None if there is no audio or any track's duration is unknown."""
     durations = [track.duration_seconds for track in book.audio_tracks]
@@ -85,6 +98,7 @@ class BookRead(SQLModel):
     id: int
     title: str
     author: str | None
+    narrator: str | None
     status: BookStatus
     page_count: int | None
     current_page: int
@@ -101,6 +115,7 @@ class BookRead(SQLModel):
             id=book.id,
             title=book.title,
             author=book.author,
+            narrator=book.narrator,
             status=book.status,
             page_count=book.page_count,
             current_page=book.current_page,
@@ -188,6 +203,20 @@ class StatusUpdate(SQLModel):
 class MarkerCreate(SQLModel):
     page: int = Field(ge=1)
     audio_seconds: float = Field(ge=0)
+
+
+class BookUpdate(SQLModel):
+    """PATCH body: only the fields that are sent change. An empty author or narrator clears it."""
+
+    title: str | None = Field(default=None, max_length=300)
+    author: str | None = Field(default=None, max_length=300)
+    narrator: str | None = Field(default=None, max_length=300)
+
+
+class HighlightsUpdate(SQLModel):
+    """PUT body: every highlight of the book. Each item is the viewer's annotation object."""
+
+    highlights: list[dict[str, Any]] = Field(max_length=5000)
 
 
 class NoteUpdate(SQLModel):

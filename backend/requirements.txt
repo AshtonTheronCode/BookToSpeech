@@ -2,11 +2,12 @@ fastapi
 uvicorn[standard]
 sqlmodel
 python-multipart
-mutagen
+tinytag
 pypdfium2
 pillow
 pywebview>=6
 faster-whisper
+# PyAV: exact audio durations, and faster-whisper's decoder.
 # faster-whisper 1.2.1 passes av.open(metadata_errors=...), which PyAV 19 removed
 av<19
 rapidfuzz

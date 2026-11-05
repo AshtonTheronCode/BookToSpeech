@@ -2,7 +2,7 @@
   <form
     #form
     class="form"
-    (submit)="$event.preventDefault(); upload(title.value, bookFile.files, audioFiles.files, cover.files)"
+    (submit)="$event.preventDefault(); upload(title.value, bookFile.files, audioFiles.files, cover.files, bookZip.files)"
   >
     <h2 id="add-book-heading">Add a book</h2>
 
@@ -24,6 +24,13 @@
     <label>
       Cover <span class="hint">(optional - otherwise taken from the audio or the PDF)</span>
       <input #cover type="file" name="cover" accept=".jpg,.jpeg,.png" />
+    </label>
+
+    <p class="or">or</p>
+
+    <label>
+      One zip with everything <span class="hint">(the PDF, audio files and a cover image inside)</span>
+      <input #bookZip type="file" name="book_zip" accept=".zip" />
     </label>
 
     @if (error(); as message) {

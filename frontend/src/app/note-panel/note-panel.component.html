@@ -13,15 +13,18 @@
 } @else if (!loaded()) {
   <p class="message">Loading the note...</p>
 } @else if (editing()) {
+  @if (!content()) {
+    <button type="button" class="template" (click)="useSectionsTemplate()">Start with Characters &amp; Cities</button>
+  }
   <textarea
     class="editor"
     aria-label="Book note"
     [value]="content()"
     (input)="onInput($event)"
-    placeholder="## Characters&#10;- Ilsa - captain of the ship, p.12&#10;&#10;## Cities&#10;- Varn - port city, p.40"
+    placeholder="## Characters&#10;- Ilsa - captain of the ship, p.12&#10;&#10;## Cities&#10;- Varn - port city, p.40&#10;&#10;Tip: p.12 or page 12 becomes a link in Preview"
   ></textarea>
 } @else if (content().trim()) {
-  <div class="preview" [innerHTML]="html()"></div>
+  <div class="preview" [innerHTML]="html()" (click)="onPreviewClick($event)"></div>
 } @else {
   <p class="message">Nothing here yet. Click Edit to start your note.</p>
 }

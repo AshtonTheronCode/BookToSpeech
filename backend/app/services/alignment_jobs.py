@@ -61,6 +61,9 @@ class AlignmentJobs:
         threading.Thread(target=self._run, args=(book_id,), daemon=True).start()
         return True
 
+    def is_running(self, book_id: int) -> bool:
+        return self._running_book == book_id
+
     def cancel(self, book_id: int) -> None:
         if self._running_book == book_id:
             self._cancel.set()  # checked between transcript segments

@@ -38,17 +38,29 @@ export class AddBookComponent {
     }
   }
 
-  upload(title: string, bookFiles: FileList | null, audioFiles: FileList | null, coverFiles: FileList | null): void {
+  upload(
+    title: string,
+    bookFiles: FileList | null,
+    audioFiles: FileList | null,
+    coverFiles: FileList | null,
+    zipFiles: FileList | null,
+  ): void {
     const bookFile = bookFiles?.[0] ?? null;
     const audio = Array.from(audioFiles ?? []);
-    if (!bookFile && audio.length === 0) {
-      this.error.set('Choose a PDF, audio files, or both.');
+    const cover = coverFiles?.[0] ?? null;
+    const zip = zipFiles?.[0] ?? null;
+    if (zip && (bookFile || audio.length > 0 || cover)) {
+      this.error.set('Choose either one zip, or separate files - not both.');
+      return;
+    }
+    if (!zip && !bookFile && audio.length === 0) {
+      this.error.set('Choose a PDF, audio files, or both - or one zip with everything.');
       return;
     }
 
     this.uploading.set(true);
     this.error.set(null);
-    this.api.addBook({ title, bookFile, audioFiles: audio, cover: coverFiles?.[0] ?? null }).subscribe({
+    this.api.addBook({ title, bookFile, audioFiles: audio, cover, zip }).subscribe({
       next: (event) => {
         if (event.type === HttpEventType.UploadProgress && event.total) {
           this.progress.set(Math.round((100 * event.loaded) / event.total));

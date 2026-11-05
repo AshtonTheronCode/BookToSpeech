@@ -57,6 +57,20 @@ export class BookshelfComponent implements OnInit {
     return tab === 'all' ? this.books().length : this.books().filter((book) => book.status === tab).length;
   }
 
+  /** 0-100: audio position when there's audio (more precise), otherwise the page. */
+  progressPercent(book: BookRead): number {
+    if (book.status === 'finished') {
+      return 100;
+    }
+    if (book.total_duration_seconds) {
+      return Math.round((100 * book.audio_position_seconds) / book.total_duration_seconds);
+    }
+    if (book.page_count && book.page_count > 1) {
+      return Math.round((100 * (book.current_page - 1)) / (book.page_count - 1));
+    }
+    return 0;
+  }
+
   formatDuration(seconds: number | null): string | null {
     if (seconds === null) {
       return null;

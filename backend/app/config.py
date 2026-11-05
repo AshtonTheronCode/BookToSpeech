@@ -16,6 +16,11 @@ LOG_DIR: Path = DATA_DIR / "logs"
 # The desktop window's browser storage, so settings like "Follow audio" survive a restart
 WEBVIEW_STORAGE_DIR: Path = DATA_DIR / "webview"
 
+# From the README "Supported formats" table (.jpeg is the same format as .jpg)
+BOOK_EXTENSIONS = {".pdf"}
+AUDIO_EXTENSIONS = {".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".wav", ".flac"}
+COVER_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+
 # True inside the PyInstaller .exe, which sets sys.frozen
 IS_PACKAGED: bool = getattr(sys, "frozen", False)
 

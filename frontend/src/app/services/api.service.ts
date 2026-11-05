@@ -1,4 +1,4 @@
-import { HttpClient, HttpEvent } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEvent } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -9,6 +9,7 @@ export interface BookRead {
   id: number;
   title: string;
   author: string | null;
+  narrator: string | null;
   status: BookStatus;
   page_count: number | null;
   current_page: number;
@@ -66,11 +67,28 @@ export interface NoteRead {
   updated_at: string | null;
 }
 
+/** One highlight exactly as the PDF viewer serializes it - stored and handed back unchanged. */
+export type HighlightData = Record<string, unknown> & { pageIndex: number; annotationType: number };
+
+export interface BookChanges {
+  title?: string;
+  author?: string;
+  narrator?: string;
+}
+
+/** FastAPI sends {"detail": "..."} for our own errors - show that text when there is one. */
+export function errorMessage(err: unknown, fallback: string): string {
+  const detail = (err as HttpErrorResponse | undefined)?.error?.detail;
+  return typeof detail === 'string' ? detail : fallback;
+}
+
 export interface NewBook {
   title: string;
   bookFile: File | null;
   audioFiles: File[];
   cover: File | null;
+  /** Instead of the three above: one zip with the PDF, audio and cover inside */
+  zip: File | null;
 }
 
 // Relative URLs: the dev proxy (proxy.conf.json) forwards /api to FastAPI on port 8000
@@ -84,6 +102,14 @@ export class ApiService {
 
   getBook(id: number): Observable<BookDetail> {
     return this.http.get<BookDetail>(`/api/books/${id}`);
+  }
+
+  updateBook(id: number, changes: BookChanges): Observable<BookRead> {
+    return this.http.patch<BookRead>(`/api/books/${id}`, changes);
+  }
+
+  deleteBook(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/books/${id}`);
   }
 
   saveProgress(id: number, progress: Progress): Observable<BookRead> {
@@ -131,6 +157,24 @@ export class ApiService {
     return this.http.delete<AlignmentStatus>(`/api/books/${id}/alignment`);
   }
 
+  getHighlights(id: number): Observable<HighlightData[]> {
+    return this.http.get<HighlightData[]>(`/api/books/${id}/highlights`);
+  }
+
+  saveHighlights(id: number, highlights: HighlightData[]): Observable<{ saved: number }> {
+    return this.http.put<{ saved: number }>(`/api/books/${id}/highlights`, { highlights });
+  }
+
+  /** Last-chance save while the window closes (keepalive bodies are limited to 64 KB). */
+  saveHighlightsOnExit(id: number, highlights: HighlightData[]): void {
+    fetch(`/api/books/${id}/highlights`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ highlights }),
+      keepalive: true,
+    });
+  }
+
   getNote(id: number): Observable<NoteRead> {
     return this.http.get<NoteRead>(`/api/books/${id}/note`);
   }
@@ -167,6 +211,9 @@ export class ApiService {
     }
     if (book.cover) {
       form.append('cover', book.cover);
+    }
+    if (book.zip) {
+      form.append('book_zip', book.zip);
     }
     return this.http.post<BookRead>('/api/books', form, { reportProgress: true, observe: 'events' });
   }

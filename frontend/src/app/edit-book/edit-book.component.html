@@ -1,0 +1,36 @@
+<dialog #dialog class="edit-dialog" aria-labelledby="edit-book-heading" (close)="isOpen.set(false)">
+  @if (isOpen()) {
+    <form
+      class="form"
+      (submit)="$event.preventDefault(); save(title.value, author.value, narrator.value)"
+    >
+      <h2 id="edit-book-heading">Edit book</h2>
+
+      <label>
+        Title
+        <input #title type="text" name="title" autocomplete="off" [value]="book().title" />
+      </label>
+      <label>
+        Author
+        <input #author type="text" name="author" autocomplete="off" [value]="book().author ?? ''" />
+      </label>
+      <label>
+        Narrator <span class="hint">(who reads the audiobook)</span>
+        <input #narrator type="text" name="narrator" autocomplete="off" [value]="book().narrator ?? ''" />
+      </label>
+
+      @if (error(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+
+      <div class="actions">
+        <button type="button" class="secondary" (click)="close()" [disabled]="busy()">Cancel</button>
+        <button type="submit" class="primary" [disabled]="busy()">Save</button>
+      </div>
+
+      <div class="danger">
+        <button type="button" class="delete" (click)="deleteBook()" [disabled]="busy()">Delete book...</button>
+      </div>
+    </form>
+  }
+</dialog>

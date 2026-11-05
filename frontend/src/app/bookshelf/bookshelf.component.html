@@ -27,6 +27,18 @@
       } @else {
         <div class="cover placeholder"><span>{{ book.title }}</span></div>
       }
+      @if (book.status !== 'new') {
+        <div
+          class="progress"
+          role="progressbar"
+          [attr.aria-valuenow]="progressPercent(book)"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-label]="progressPercent(book) + '% read'"
+        >
+          <div class="progress-fill" [style.width.%]="progressPercent(book)"></div>
+        </div>
+      }
       <h2 class="title">{{ book.title }}</h2>
       @if (book.author) {
         <p class="meta">{{ book.author }}</p>
