@@ -43,6 +43,14 @@ class AudioTrack(SQLModel, table=True):
     book: Book | None = Relationship(back_populates="audio_tracks")
 
 
+def total_duration(book: Book) -> float | None:
+    """Whole-book audio length, or None if there is no audio or any track's duration is unknown."""
+    durations = [track.duration_seconds for track in book.audio_tracks]
+    if not durations or any(d is None for d in durations):
+        return None
+    return sum(d for d in durations if d is not None)
+
+
 # --- API models (DTOs): sent to the client, no table ---
 
 
@@ -62,9 +70,6 @@ class BookRead(SQLModel):
 
     @classmethod
     def from_book(cls, book: Book) -> "BookRead":
-        durations = [track.duration_seconds for track in book.audio_tracks]
-        # Only a complete total is useful - a partial one would quietly be wrong
-        all_known = len(durations) > 0 and all(d is not None for d in durations)
         return cls(
             id=book.id,
             title=book.title,
@@ -75,7 +80,52 @@ class BookRead(SQLModel):
             audio_position_seconds=book.audio_position_seconds,
             last_opened_at=book.last_opened_at,
             cover_url=f"/api/books/{book.id}/cover" if book.cover_path else None,
-            total_duration_seconds=sum(durations) if all_known else None,
-            has_audio=len(durations) > 0,
+            # Only a complete total is useful - a partial one would quietly be wrong
+            total_duration_seconds=total_duration(book),
+            has_audio=len(book.audio_tracks) > 0,
             has_book=book.book_file_path is not None,
         )
+
+
+class TrackRead(SQLModel):
+    id: int
+    order_index: int
+    duration_seconds: float | None
+    audio_url: str
+
+
+class BookDetail(BookRead):
+    """Everything the reader needs: the BookRead fields plus the PDF and the ordered tracks."""
+
+    pdf_url: str | None
+    tracks: list[TrackRead]
+
+    @classmethod
+    def from_book(cls, book: Book) -> "BookDetail":
+        tracks = sorted(book.audio_tracks, key=lambda track: track.order_index)
+        return cls(
+            **BookRead.from_book(book).model_dump(),
+            pdf_url=f"/api/books/{book.id}/file" if book.book_file_path else None,
+            tracks=[
+                TrackRead(
+                    id=track.id,
+                    order_index=track.order_index,
+                    duration_seconds=track.duration_seconds,
+                    audio_url=f"/api/books/{book.id}/tracks/{track.id}/audio",
+                )
+                for track in tracks
+            ],
+        )
+
+
+# --- Request bodies: sent by the client ---
+
+
+class ProgressUpdate(SQLModel):
+    current_page: int = Field(ge=1)
+    # Position on the whole-book timeline, across all audio files
+    audio_position_seconds: float = Field(ge=0)
+
+
+class StatusUpdate(SQLModel):
+    status: BookStatus

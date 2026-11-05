@@ -63,6 +63,17 @@ h1 {
   flex-direction: column;
   gap: 4px;
   min-width: 0; // lets long titles wrap instead of widening the column
+  color: inherit;
+  text-decoration: none;
+}
+
+a.book:hover .cover,
+a.book:focus-visible .cover {
+  transform: translateY(-4px);
+}
+
+.cover {
+  transition: transform 0.15s ease;
 }
 
 .cover {

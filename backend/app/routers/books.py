@@ -1,15 +1,25 @@
-"""Endpoints for the bookshelf."""
+"""Endpoints for the bookshelf and the reader."""
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import selectinload
-from sqlmodel import func, select
+from sqlmodel import Session, func, select
 
 from app.config import LIBRARY_DIR
 from app.database import SessionDep
-from app.models import AudioTrack, Book, BookRead
+from app.models import (
+    AudioTrack,
+    Book,
+    BookDetail,
+    BookRead,
+    BookStatus,
+    ProgressUpdate,
+    StatusUpdate,
+    total_duration,
+)
 from app.services.metadata import (
     AudioTags,
     PdfInfo,
@@ -35,6 +45,43 @@ BOOK_EXTENSIONS = {".pdf"}
 AUDIO_EXTENSIONS = {".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".wav", ".flac"}
 COVER_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
+# Python's guess for .m4b is "application/octet-stream", which browsers won't play
+AUDIO_MEDIA_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".m4b": "audio/mp4",
+    ".aac": "audio/aac",
+    ".ogg": "audio/ogg",
+    ".wav": "audio/wav",
+    ".flac": "audio/flac",
+}
+
+# The last 2 seconds of audio already count as "the end" (credits, rounding)
+END_MARGIN_SECONDS = 2.0
+
+
+def get_book_or_404(session: Session, book_id: int) -> Book:
+    book = session.get(Book, book_id)
+    if book is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Book not found")
+    return book
+
+
+def library_file_or_404(relative_path: str | None) -> Path:
+    if relative_path is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This book has no such file")
+    path = LIBRARY_DIR / relative_path
+    if not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File is missing from the library")
+    return path
+
+
+def reached_end(book: Book) -> bool:
+    at_last_page = book.page_count is not None and book.current_page >= book.page_count
+    total = total_duration(book)
+    at_audio_end = total is not None and book.audio_position_seconds >= total - END_MARGIN_SECONDS
+    return at_last_page or at_audio_end
+
 
 @router.get("")
 def list_books(session: SessionDep) -> list[BookRead]:
@@ -47,15 +94,64 @@ def list_books(session: SessionDep) -> list[BookRead]:
     return [BookRead.from_book(book) for book in session.exec(statement).all()]
 
 
+@router.get("/{book_id}")
+def get_book(book_id: int, session: SessionDep) -> BookDetail:
+    return BookDetail.from_book(get_book_or_404(session, book_id))
+
+
 @router.get("/{book_id}/cover")
 def get_cover(book_id: int, session: SessionDep) -> FileResponse:
-    book = session.get(Book, book_id)
-    if book is None or book.cover_path is None:
+    book = get_book_or_404(session, book_id)
+    if book.cover_path is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This book has no cover")
-    path = LIBRARY_DIR / book.cover_path
-    if not path.is_file():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Cover file is missing")
-    return FileResponse(path)
+    return FileResponse(library_file_or_404(book.cover_path))
+
+
+@router.get("/{book_id}/file")
+def get_book_file(book_id: int, session: SessionDep) -> FileResponse:
+    book = get_book_or_404(session, book_id)
+    return FileResponse(library_file_or_404(book.book_file_path), media_type="application/pdf")
+
+
+# FileResponse supports HTTP Range requests, so the player can jump into a long file
+@router.get("/{book_id}/tracks/{track_id}/audio")
+def get_track_audio(book_id: int, track_id: int, session: SessionDep) -> FileResponse:
+    track = session.get(AudioTrack, track_id)
+    if track is None or track.book_id != book_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Track not found")
+    path = library_file_or_404(track.file_path)
+    return FileResponse(path, media_type=AUDIO_MEDIA_TYPES.get(path.suffix.lower()))
+
+
+@router.put("/{book_id}/progress")
+def save_progress(book_id: int, progress: ProgressUpdate, session: SessionDep) -> BookRead:
+    book = get_book_or_404(session, book_id)
+    was_at_end = reached_end(book)
+
+    book.current_page = progress.current_page
+    book.audio_position_seconds = progress.audio_position_seconds
+    book.last_opened_at = datetime.now(UTC)  # SQLModel requires timezone-aware datetimes
+
+    if book.status == BookStatus.NEW and (book.current_page > 1 or book.audio_position_seconds > 0):
+        book.status = BookStatus.STARTED
+    # Only on *arriving* at the end, so "Mark as unfinished" isn't undone by the next save
+    if book.status != BookStatus.FINISHED and not was_at_end and reached_end(book):
+        book.status = BookStatus.FINISHED
+
+    session.add(book)
+    session.commit()
+    session.refresh(book)
+    return BookRead.from_book(book)
+
+
+@router.put("/{book_id}/status")
+def set_status(book_id: int, update: StatusUpdate, session: SessionDep) -> BookRead:
+    book = get_book_or_404(session, book_id)
+    book.status = update.status
+    session.add(book)
+    session.commit()
+    session.refresh(book)
+    return BookRead.from_book(book)
 
 
 def check_extension(upload: UploadFile, allowed: set[str]) -> None:

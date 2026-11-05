@@ -1,0 +1,63 @@
+@if (book(); as book) {
+  <header class="top-bar">
+    <a routerLink="/" class="back">Back to shelf</a>
+    <div class="heading">
+      <h1>{{ book.title }}</h1>
+      @if (book.author) {
+        <p class="author">{{ book.author }}</p>
+      }
+    </div>
+    <button type="button" class="status-button" (click)="toggleFinished()">
+      {{ status() === 'finished' ? 'Mark as unfinished' : 'Mark as finished' }}
+    </button>
+  </header>
+
+  @if (saveFailed()) {
+    <p class="warning" role="alert">Your progress isn't being saved. Is the server running?</p>
+  }
+
+  <main class="content">
+    @if (book.pdf_url) {
+      <ngx-extended-pdf-viewer
+        [src]="book.pdf_url"
+        [page]="page()"
+        (pageChange)="onPageChange($event)"
+        (pagesLoaded)="onPdfLoaded()"
+        height="100%"
+        backgroundColor="#502D55"
+        [showOpenFileButton]="false"
+        [showPrintButton]="false"
+        [showDownloadButton]="false"
+        [showPresentationModeButton]="false"
+        [showTextEditor]="false"
+        [showDrawEditor]="false"
+        [showStampEditor]="false"
+        [showHighlightEditor]="false"
+        [showSignatureEditor]="false"
+        [showCommentEditor]="false"
+      />
+    } @else {
+      <!-- Audio-only book: show the cover while listening -->
+      <div class="audio-only">
+        @if (book.cover_url) {
+          <img class="cover" [src]="book.cover_url" [alt]="'Cover of ' + book.title" />
+        } @else {
+          <div class="cover placeholder">{{ book.title }}</div>
+        }
+      </div>
+    }
+  </main>
+
+  @if (book.has_audio) {
+    <app-audio-player
+      [tracks]="book.tracks"
+      [startAt]="book.audio_position_seconds"
+      (positionChange)="onAudioPosition($event)"
+      (finished)="onAudioFinished()"
+    />
+  }
+} @else if (loadError()) {
+  <p class="warning" role="alert">{{ loadError() }} <a routerLink="/">Back to shelf</a></p>
+} @else {
+  <p class="loading">Opening the book...</p>
+}

@@ -383,9 +383,9 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
   ```
 
 ### Phase 3: Bookshelf UI
-- [ ] Angular bookshelf grid in rows and columns, using the colour palette
-- [ ] Tabs ALL / NEW / STARTED / FINISHED, filtering by `status`
-- [ ] The empty book silhouette "add" box that opens the upload dialog
+- [x] Angular bookshelf grid in rows and columns, using the colour palette
+- [x] Tabs ALL / NEW / STARTED / FINISHED, filtering by `status`
+- [x] The empty book silhouette "add" box that opens the upload dialog
 - **Learn:** CSS Grid, Angular services calling a Python API, CORS (why the browser blocks requests between ports during development)
 - **Ask yourself:** Should filtering happen in Angular or in the API? For a personal library, either works. Which is simpler?
 
@@ -401,6 +401,7 @@ Each phase lists what to build, what you'll learn, and questions to ask yourself
 - [ ] **Mark page start** button that saves a marker
 - [ ] `sync_math.py` with `time_to_page()` and `page_to_time()`, plus **unit tests**
 - [ ] **Follow audio** toggle: pages turn as audio plays, and page flips move the audio
+- [ ] The page follows the audio in **both directions**: going back (for example -30 s, or dragging the seek bar) onto the previous page turns the page back too. The player already reports every position change, including backwards jumps.
 - **Learn:** pure functions, `pytest`, preventing feedback loops (the page changing the audio, which changes the page, which changes the audio...)
 - **Ask yourself:** If I flip ahead just to peek, should the audio really jump? Maybe only when Follow audio is on.
 
@@ -513,6 +514,15 @@ These are the questions to ask while designing each part. Write your answers in 
 | 2026-11-05 | The upload dialog shows a progress bar, and Esc can't close it mid-upload | Big audiobooks take a while, so the user can see something is happening |
 | 2026-11-05 | After an upload, the shelf reloads the list from the API | The sort order lives in one place (the API) |
 | 2026-11-05 | Books without a cover show a placeholder with the title; the UI uses system fonts | Every book is recognisable, and nothing is downloaded, so the app works offline |
+| 2026-11-05 | Progress is saved every 5 seconds while it changes, 1 second after you stop turning pages, when you leave the reader, and when the window closes (`fetch` with `keepalive`) | At most 5 seconds lost on a crash, and no requests while paused |
+| 2026-11-05 | A custom whole-book player drives one hidden `<audio>`: play/pause, -30 s / +30 s, one seek bar for the whole book, "Part x of y", speed 0.75x to 2x | The browser's controls only know the current file, not the whole book |
+| 2026-11-05 | Converting between whole-book seconds and "file + seconds into it" happens only in `frontend/src/app/reader/timeline.ts` (pure functions) | Design principle 6: one place, easy to test. Phase 5 builds on it. |
+| 2026-11-05 | Tracks with an unknown duration count as 0 seconds on the timeline | Known limitation; metadata reads durations fine for normal files |
+| 2026-11-05 | `GET /api/books/{id}` returns a `BookDetail` (BookRead + `pdf_url` + ordered tracks with `audio_url`). PDF and audio are streamed with `FileResponse` (supports Range requests); `.m4a`/`.m4b` are sent as `audio/mp4`. | The player can jump into the middle of an hour-long file without downloading it all |
+| 2026-11-05 | Status changes via `PUT /api/books/{id}/status`. "Mark as unfinished" sets `started`. | One endpoint, validated by the `BookStatus` enum |
+| 2026-11-05 | A book becomes `finished` automatically only when progress *arrives* at the last page or the last 2 seconds of audio | Otherwise "Mark as unfinished" on the last page would be undone by the next save |
+| 2026-11-05 | `last_opened_at` is stored as a timezone-aware UTC datetime | SQLModel refuses datetimes without a timezone |
+| 2026-11-05 | The reader page is lazy-loaded, and the PDF viewer's editing tools are hidden | The viewer is about 1 MB, so the shelf stays fast. Highlights come in Phase 9. |
 
 ---
 
@@ -582,7 +592,7 @@ Primary language: English.
 - [x] Phase 0 - Setup
 - [x] Phase 1 - Backend skeleton
 - [x] Phase 2 - Uploads and metadata
-- [ ] Phase 3 - Bookshelf UI
+- [x] Phase 3 - Bookshelf UI
 - [ ] Phase 4 - Reader and saved progress
 - [ ] Phase 5 - Manual sync markers
 - [ ] Phase 6 - Book note

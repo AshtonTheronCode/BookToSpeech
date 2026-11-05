@@ -21,7 +21,7 @@
 
 <main class="shelf">
   @for (book of visibleBooks(); track book.id) {
-    <article class="book" [title]="book.title">
+    <a class="book" [routerLink]="['/books', book.id]" [title]="book.title">
       @if (book.cover_url) {
         <img class="cover" [src]="book.cover_url" [alt]="'Cover of ' + book.title" loading="lazy" />
       } @else {
@@ -34,7 +34,7 @@
       @if (formatDuration(book.total_duration_seconds); as duration) {
         <p class="meta">{{ duration }}</p>
       }
-    </article>
+    </a>
   } @empty {
     @if (tab() !== 'all') {
       <p class="empty">No {{ tab() }} books yet.</p>

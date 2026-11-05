@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { AddBookComponent } from '../add-book/add-book.component';
 import { ApiService, BookRead, BookStatus } from '../services/api.service';
@@ -7,7 +8,7 @@ type Tab = 'all' | BookStatus;
 
 @Component({
   selector: 'app-bookshelf',
-  imports: [AddBookComponent],
+  imports: [AddBookComponent, RouterLink],
   templateUrl: './bookshelf.component.html',
   styleUrl: './bookshelf.component.scss',
 })

@@ -20,6 +20,25 @@ export interface BookRead {
   has_book: boolean;
 }
 
+export interface TrackRead {
+  id: number;
+  order_index: number;
+  duration_seconds: number | null;
+  audio_url: string;
+}
+
+/** Mirrors BookDetail: everything the reader needs. */
+export interface BookDetail extends BookRead {
+  pdf_url: string | null;
+  tracks: TrackRead[];
+}
+
+export interface Progress {
+  current_page: number;
+  /** Position on the whole-book timeline, across all audio files */
+  audio_position_seconds: number;
+}
+
 export interface NewBook {
   title: string;
   bookFile: File | null;
@@ -34,6 +53,31 @@ export class ApiService {
 
   getBooks(): Observable<BookRead[]> {
     return this.http.get<BookRead[]>('/api/books');
+  }
+
+  getBook(id: number): Observable<BookDetail> {
+    return this.http.get<BookDetail>(`/api/books/${id}`);
+  }
+
+  saveProgress(id: number, progress: Progress): Observable<BookRead> {
+    return this.http.put<BookRead>(`/api/books/${id}/progress`, progress);
+  }
+
+  /**
+   * For when the window is closing: a normal request would be cancelled,
+   * but fetch with keepalive is allowed to finish after the page is gone.
+   */
+  saveProgressOnExit(id: number, progress: Progress): void {
+    fetch(`/api/books/${id}/progress`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(progress),
+      keepalive: true,
+    });
+  }
+
+  setStatus(id: number, status: BookStatus): Observable<BookRead> {
+    return this.http.put<BookRead>(`/api/books/${id}/status`, { status });
   }
 
   // observe: 'events' reports upload progress as well as the final response
